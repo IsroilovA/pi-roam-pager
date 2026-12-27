@@ -1,0 +1,25 @@
+# Working on Pager
+
+Build it the way Pi's own plugins are built: when unsure, see how a built-in one does the same thing.
+
+## Rules
+
+- **Fix the cause**, not the place where it showed, preferably by removing code.
+- **KISS.** Don't overengineer, least of all for cases that almost never happen.
+- **No text that adds nothing.** A title gets a description only where someone would otherwise choose wrongly.
+- **Look at a changed screen** at desktop and phone width before you call it done.
+- **Give commands a timeout** that fits them, so nothing hangs forever.
+
+## Considered
+
+Left out for a reason; don't add them unasked.
+
+- Quiet hours, sounds: devices have their own.
+- Minimum run time: an open session already stays quiet.
+- Rate limits: not needed so far.
+- Muting a place for one person: Pi has no settings per person and place.
+- Recovering taps iOS loses: guesswork, and Pi opens anyway.
+
+## Not tested yet
+
+Real phones, Safari, Firefox and Edge. Don't write that one works because the tests pass.

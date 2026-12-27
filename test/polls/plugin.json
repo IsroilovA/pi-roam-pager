@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "example.polls",
+	"version": "0.1.0",
+	"title": "Polls",
+	"description": "A plugin for the tests that notifies people through ours.",
+	"requires": ["aisroilov.pager"]
+}

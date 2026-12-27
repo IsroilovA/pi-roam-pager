@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "aisroilov.pager",
+	"version": "0.1.0",
+	"title": "Pager",
+	"icon": "chat_bubble",
+	"description": "Notifies you on your phone and computer when an agent finishes, fails or needs you.",
+	"requires": ["pi.harness", "pi.preferences", "pi.secrets", "pi.sessions", "pi.sign-in"]
+}
