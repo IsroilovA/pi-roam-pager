@@ -22,12 +22,13 @@ import {
 } from "@earendil-works/pi-roam/v1/web";
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
 import { pageSignIn } from "@earendil-works/pi-roam/v1/web/sign-in";
-import { useEffect, useReducer, useState } from "react";
+import { useState } from "react";
 import { SettingsKind } from "../core/place-settings.ts";
 import { ShowText } from "../core/show-text.ts";
 import { messages } from "../messages.ts";
 import { type MyDevice, MyDevices } from "../own.ts";
-import { askPermission, isAllowed, obstacle, subscribe, unsubscribe } from "./this-device.ts";
+import type { ThisDevice } from "./device.ts";
+import { useThisDevice } from "./this-device.ts";
 
 /** The room Pi's own sections leave under their title. */
 const SECTION = { paddingBlockStart: "var(--semantic-dimension-space-padding-medium)" };
@@ -40,12 +41,13 @@ export function MyNotifications() {
 	const types = useTypesHref();
 	const [here] = useState(pageSignIn);
 	const { t } = useMessages(messages);
-	useLookAgain();
+	const device = useThisDevice();
 	if (hold.kind === "failed") return <ErrorLine text={hold.error} />;
 	if (hold.kind === "unavailable") return <NotAvailable />;
-	if (hold.kind === "loading" || types.kind === "loading") return null;
+	if (hold.kind === "loading" || types.kind === "loading" || device === undefined) return null;
 	const { devices } = hold.held.data;
-	const why = obstacle();
+	const { standing } = device;
+	const why = standing === "allowed" || standing === "notAsked" ? undefined : standing;
 	return (
 		<Stack align="stretch" data-pager-mine="" gap="medium" style={SECTION}>
 			{why === undefined ? null : (
@@ -57,7 +59,7 @@ export function MyNotifications() {
 			{/* Lists beside each other read as one. */}
 			<div>
 				{why === undefined ? (
-					<ThisDevice mine={hold.held} own={devices.find(({ signIn }) => signIn === here)} />
+					<DeviceRows device={device} mine={hold.held} own={devices.find(({ signIn }) => signIn === here)} />
 				) : null}
 				<WhatShows types={types.href} />
 			</div>
@@ -79,27 +81,27 @@ function useTypesHref(): { readonly kind: "loading" } | { readonly kind: "known"
 	return { kind: "known", href: links.href({ kind: "thing", workspace, thing }, { kind: "settings" }) };
 }
 
-function ThisDevice({ mine, own }: { readonly mine: Mine; readonly own: MyDevice | undefined }) {
+type DeviceProps = { readonly device: ThisDevice; readonly mine: Mine; readonly own: MyDevice | undefined };
+
+function DeviceRows({ device, mine, own }: DeviceProps) {
 	const { t } = useMessages(messages);
 	const action = useAction(mine);
 	const { key } = mine.data;
 	const { register, remove, test } = mine.plain;
-	const device = isAllowed() ? own : undefined;
+	const row = device.standing === "allowed" ? own : undefined;
 	const change = (on: boolean) =>
 		void action.run(async (ctx) => {
-			if (on) {
-				await askPermission();
-				await register(await subscribe(key), ctx);
-			} else {
-				if (device !== undefined) await remove({ signIn: device.signIn }, ctx);
-				await unsubscribe();
+			if (on) await register(await device.turnOn(key), ctx);
+			else {
+				if (row !== undefined) await remove({ signIn: row.signIn }, ctx);
+				await device.turnOff();
 			}
 		});
 	return (
 		<>
 			<RowList>
 				<SwitchRow
-					checked={device !== undefined}
+					checked={row !== undefined}
 					data={{ "data-pager-here": "" }}
 					disabled={action.pending || key === ""}
 					label={t("thisDevice")}
@@ -108,25 +110,16 @@ function ThisDevice({ mine, own }: { readonly mine: Mine; readonly own: MyDevice
 				{/* Always there, so that nothing moves when the switch changes. */}
 				<ActionRow
 					data={{ "data-pager-test": "" }}
-					disabled={device === undefined || action.pending}
+					disabled={row === undefined || action.pending}
 					label={t("test")}
 					onChoose={() => {
-						if (device !== undefined) void action.run((ctx) => test({ signIn: device.signIn }, ctx));
+						if (row !== undefined) void action.run((ctx) => test({ signIn: row.signIn }, ctx));
 					}}
 				/>
 			</RowList>
 			<ErrorLine text={action.error} />
 		</>
 	);
-}
-
-/** Permission may have changed in the browser's or the device's own settings. */
-function useLookAgain(): void {
-	const [, look] = useReducer((times: number) => times + 1, 0);
-	useEffect(() => {
-		window.addEventListener("focus", look);
-		return () => window.removeEventListener("focus", look);
-	}, []);
 }
 
 /** What a person's notifications show, and the way to which there are. */

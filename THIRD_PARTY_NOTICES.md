@@ -3,7 +3,7 @@
 Pager contains code adapted from these projects, all under the MIT License below.
 
 - [Alerts](https://github.com/jan-bures/pi-roam-plugins/tree/b8b2aee6e3654493e7985f37f01d70ee354e27f7/alerts):
-  Copyright (c) 2026 Jan Bureš. In `core/service-worker.ts`, `page/this-device.ts`, `page/page-hold.tsx`,
+  Copyright (c) 2026 Jan Bureš. In `core/service-worker.ts`, `page/this-browser.ts`, `page/page-hold.tsx`,
   `test/service-worker.test.ts` and `test/push-stand-in.ts`.
 - [Reach](https://github.com/ronsanzone/pi-roam-plugins/tree/ec1d6b3558f5c1f0ff45bab12b20a5574bdf3955/plugins/reach):
   Copyright (c) 2026 Ron Sanzone. The list of push services in `own.ts`, which Reach has from

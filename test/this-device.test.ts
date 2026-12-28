@@ -2,7 +2,7 @@
 // Pi's own app. The other obstacles are in page.test.ts, in a real browser, which can't fake its own top window.
 import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
-import { obstacle } from "../page/this-device.ts";
+import { obstacle } from "../page/this-browser.ts";
 
 afterEach(() => void Reflect.deleteProperty(globalThis, "window"));
 

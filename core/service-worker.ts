@@ -13,8 +13,8 @@ export const WORKER_SOURCE = `
 self.addEventListener("install", () => self.skipWaiting());
 
 self.addEventListener("push", (event) => {
-	const { title, body, data } = event.data.json().notification;
-	event.waitUntil(show(title, { body, data, icon: "/icons/icon-192.png" }));
+	const { title, body, navigate, data } = event.data.json().notification;
+	event.waitUntil(show(title, { body, data: { ...data, url: navigate }, icon: "/icons/icon-192.png" }));
 });
 
 // Closed by hand and not replaced by its tag: Chrome on a Mac replaces silently, even when asked to alert again.

@@ -23,7 +23,7 @@ export function payloadOf({ title, body, url, tag, place }: PushMessage): string
 			body: cut(body, BODY_MAX),
 			navigate: url,
 			tag,
-			data: { url, tag, place },
+			data: { tag, place },
 		},
 	});
 }

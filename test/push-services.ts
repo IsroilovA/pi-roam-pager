@@ -76,7 +76,7 @@ export type Shown = {
 	readonly body: string;
 	readonly navigate: string;
 	readonly tag: string;
-	readonly data: { readonly url: string; readonly tag: string; readonly place?: string };
+	readonly data: { readonly tag: string; readonly place?: string };
 };
 
 export type TestBrowser = {

@@ -54,7 +54,7 @@ it("pushes the answer to the device, encrypted and signed with the Pi's key", as
 			body: "The tests pass now.",
 			navigate: url,
 			tag,
-			data: { url, tag, place: world.session },
+			data: { tag, place: world.session },
 		},
 	]);
 	assert.equal(push.redirect, "manual");

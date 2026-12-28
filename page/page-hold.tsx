@@ -8,7 +8,8 @@ import { pageSignIn } from "@earendil-works/pi-roam/v1/web/sign-in";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { OPEN_MESSAGE } from "../core/service-worker-names.ts";
 import { MyDevices, VisiblePage } from "../own.ts";
-import { isAllowed, subscribe, takeAway } from "./this-device.ts";
+import type { ThisDevice } from "./device.ts";
+import { useThisDevice } from "./this-device.ts";
 
 const NOTHING = [] as const;
 const READ = ["key", "devices", "watched"] as const;
@@ -18,14 +19,14 @@ export function PageHold() {
 	useHeld(VisiblePage, isVisible ? {} : undefined, NOTHING);
 	const hold = useHeld(MyDevices, {}, READ);
 	const mine = hold.kind === "ready" ? hold.held : undefined;
-	useRenewal(mine?.data, mine?.plain.register);
+	const device = useThisDevice();
+	useRenewal(device, mine?.data, mine?.plain.register);
 
 	const watched = mine?.data.watched;
 	useEffect(() => {
-		if (watched !== undefined && watched.length > 0)
-			quietly(takeAway(({ place }) => (watched as readonly string[]).includes(place ?? "")));
-	}, [watched]);
-	useEvents(mine?.plain.cleared, ({ value }) => quietly(takeAway(({ tag }) => tag === value.tag)));
+		if (watched !== undefined && watched.length > 0) quietly(device?.takeAway({ places: watched }));
+	}, [device, watched]);
+	useEvents(mine?.plain.cleared, ({ value: { tag } }) => quietly(device?.takeAway({ tag })));
 	useEffect(goWhereTapped, []);
 	return null;
 }
@@ -33,18 +34,22 @@ export function PageHold() {
 type Mine = Held<typeof MyDevices, typeof READ>;
 
 /** A browser may change or lose its address by itself, so a page of a device that is on tells it again at its start. */
-function useRenewal(data: Mine["data"] | undefined, register: Mine["plain"]["register"] | undefined): void {
+function useRenewal(
+	device: ThisDevice | undefined,
+	data: Mine["data"] | undefined,
+	register: Mine["plain"]["register"] | undefined,
+): void {
 	const [own] = useState(pageSignIn);
 	const key = data?.devices.some(({ signIn }) => signIn === own) ? data.key : "";
 	useEffect(() => {
-		if (key === "" || register === undefined || !isAllowed()) return;
-		quietly(subscribe(key).then((address) => register(address, BACKGROUND_CONTEXT)));
-	}, [key, register]);
+		if (key === "" || register === undefined || device?.standing !== "allowed") return;
+		quietly(device.turnOn(key).then((address) => register(address, BACKGROUND_CONTEXT)));
+	}, [device, key, register]);
 }
 
 /** Nobody waits for these: what fails now, offline for example, is done at the next page start. */
-function quietly(work: Promise<unknown>): void {
-	work.catch((error: unknown) => {
+function quietly(work: Promise<unknown> | undefined): void {
+	work?.catch((error: unknown) => {
 		if (navigator.onLine) reportError("pager: the page's part failed", error);
 	});
 }
