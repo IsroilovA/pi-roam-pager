@@ -18,7 +18,9 @@ Left out for a reason; don't add them unasked.
 - Quiet hours, sounds: devices have their own.
 - Minimum run time: an open session already stays quiet.
 - Rate limits: not needed so far.
-- Muting a place for one person: Pi has no settings per person and place.
+- Switches per project or session: they applied to everyone there. The bell is for one task, the rest is each person's.
+- Telling people what a schedule or another agent finished: too much. The agent tells them when it matters.
+- Sessions past the 50 last active: that many working at once doesn't happen.
 - Recovering taps iOS loses: guesswork, and Pi opens anyway.
 
 ## Not tested yet

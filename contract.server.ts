@@ -2,7 +2,6 @@
 import {
 	arr,
 	EpochMs,
-	event,
 	lit,
 	method,
 	obj,
@@ -18,7 +17,7 @@ import {
 import { SAID, TypeName } from "./own.ts";
 import { pagerPlugin } from "./plugin.ts";
 
-/** A type of notification: every place has a switch for it. */
+/** A type of notification: every person has a switch for it. */
 export type NotificationType = {
 	/** `<your plugin>.<short>`, from your plugin's `id`: `pollsPlugin.id("closed")`. */
 	readonly name: string;
@@ -29,7 +28,7 @@ export type NotificationType = {
 	readonly title: string;
 	/** A line under the switch, only where people would choose wrongly without it. */
 	readonly description?: string;
-	/** Whether people are notified where nobody chose. */
+	/** Whether people who never chose are notified. */
 	readonly on: boolean;
 };
 
@@ -39,21 +38,26 @@ export const NotificationTypes = pagerPlugin.registry<
 	ReadonlyMap<string, TableItem<NotificationType>>
 >("types", { version: 1 });
 
-/** Everyone who may see a session, or people by name. The switches of the session, or of `place`, decide. */
-export const Audience = union([
+/** What a notification is about. Only those who may see it are told, asked again right before each push. */
+export const About = union([
+	/** What a session's agents say: for those who may read it. */
 	obj({ kind: lit("session"), session: SessionId }),
-	/** `place`: what it is about, left out for the whole Pi. Whether they may know of it is for you to check. */
-	obj({ kind: lit("people"), people: arr(PersonId), place: opt(WorkspaceId) }),
+	/** Something at a place: for those with a role there. */
+	obj({ kind: lit("place"), place: WorkspaceId }),
 ]);
-export type Audience = Static<typeof Audience>;
+export type About = Static<typeof About>;
 
 export const Notification = obj({
 	type: TypeName,
-	audience: Audience,
+	people: arr(PersonId),
+	/** Left out: your plugin. */
+	about: opt(About),
+	/** Tells also those of `people` who switched the type off: they asked for this one. */
+	always: opt(lit(true)),
 	...SAID,
 	/**
-	 * What it is about, a name of your own: a later one with the same tag takes the place of this one. Left out: nothing
-	 * else.
+	 * A name of your own, shared by all your types: a later one with the same tag takes the place of this one. Left out:
+	 * it stands alone.
 	 */
 	tag: opt(str({ min: 1, max: 100 })),
 	/**
@@ -65,16 +69,15 @@ export const Notification = obj({
 export type Notification = Static<typeof Notification>;
 
 export const Pager = pagerPlugin.local("pager", {
-	version: 1,
+	version: 2,
 	params: {},
 	members: {
-		/** Notifies the audience's devices. Sending goes on after it answers; a device that can't be reached is no error. */
+		/** Notifies the people's devices. Sending goes on after it answers; a device that can't be reached is no error. */
 		notify: method(Notification),
 		/**
-		 * It's over: nobody is told `tag` any more, and open pages take it away. With `people`, only for them. `type` is
-		 * the one it was told with.
+		 * It's over: nobody is told `tag` any more, and open pages take it away. With `people`, only for them. `type`:
+		 * any of your types.
 		 */
 		clear: method(obj({ type: TypeName, tag: str(), people: opt(arr(PersonId)) })),
-		cleared: event(obj({ person: PersonId, tag: str() })),
 	},
 });

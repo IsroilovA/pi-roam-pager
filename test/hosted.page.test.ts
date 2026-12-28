@@ -117,7 +117,7 @@ for (const [name, viewport, colorScheme] of [
 			assert.deepEqual(await heard(), [], "nothing is asked before the press");
 			await press("[data-pager-here]");
 			await until(ON);
-			await browser.screenshot(join(SHOTS, `pi-notificationsed-${name}.png`));
+			await browser.screenshot(join(SHOTS, `pager-hosted-${name}.png`));
 			assert.equal(await browser.evaluate(`heard.find(({ kind }) => kind === "turnOn").inPress`), true);
 			const opens = `${new URL(await browser.evaluate<string>("location.href")).origin}/?show=`;
 			assert.deepEqual(await devices(), [{ name: "Mac", opens }]);
@@ -141,10 +141,7 @@ for (const [name, viewport, colorScheme] of [
 					(await ctx.get(Pager, {})).notify(
 						{
 							type: "aisroilov.pager.failed",
-							audience: {
-								kind: "people",
-								people: Object.keys((await ctx.get(Devices, {})).byPerson.value) as never,
-							},
+							people: Object.keys((await ctx.get(Devices, {})).byPerson.value) as never,
 							tag: "build",
 						},
 						ctx,
@@ -177,7 +174,7 @@ it("says why it stayed off, and what is in the way", { skip: BROWSER_SKIP }, () 
 		await browser.evaluate(`answers = "denied"; undefined`);
 		await press("[data-pager-here]");
 		await until(`document.querySelector("[data-pager-why]")?.dataset.pagerWhy === "denied"`);
-		await browser.screenshot(join(SHOTS, "pi-notificationsed-denied.png"));
+		await browser.screenshot(join(SHOTS, "pager-hosted-denied.png"));
 		// Allowed again in the browser's settings: the host says so by itself.
 		await browser.evaluate(`host.standing = "notAsked"; hello(); undefined`);
 		await until(OFF);

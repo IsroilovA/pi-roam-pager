@@ -1,0 +1,11 @@
+/* On: the neutral fill of a switch left on, as the composer's chat toggle; an edge where colours are dropped. */
+.bell[aria-pressed="true"] {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+	color: var(--semantic-color-icon-primary);
+}
+
+@media (forced-colors: active) {
+	.bell[aria-pressed="true"] {
+		border: var(--semantic-dimension-border-width-default) solid Highlight;
+	}
+}

@@ -1,25 +1,16 @@
 // Turning devices on, and who is notified: one address per sign-in, only browsers' push services, only living sign-ins
-// of people who may see it, where the place wants it, and nobody who looks at it. One Pi for the file; each case turns
+// of people who may see it, who want it, and nobody who looks at it. One Pi for the file; each case turns
 // its own devices on.
 import assert from "node:assert/strict";
 import { after, afterEach, before, beforeEach, it } from "node:test";
-import {
-	BACKGROUND_CONTEXT as context,
-	epochNow,
-	type PersonId,
-	type ThingId,
-	until,
-	withTicks,
-} from "@earendil-works/pi-roam/v1";
-import { MyPreferences } from "@earendil-works/pi-roam/v1/preferences";
-import { makeThing, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
+import { BACKGROUND_CONTEXT as context, epochNow, type PersonId, until } from "@earendil-works/pi-roam/v1";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
 import { SessionPresence } from "@earendil-works/pi-roam/v1/sessions";
-import { person, refused, thingsStore } from "@earendil-works/pi-roam/v1/testing";
+import { person, refused } from "@earendil-works/pi-roam/v1/testing";
 import { type Notification, Pager } from "../contract.server.ts";
-import { SettingsKind } from "../core/place-settings.ts";
 import { handOver } from "../core/push/push-service.ts";
 import { ShowText } from "../core/show-text.ts";
+import { TypeSwitches } from "../core/type-switches.ts";
 import { Watching } from "../core/watching.ts";
 import { MyDevices, type PushAddress, VisiblePage } from "../own.ts";
 import { APPLE, type PushServices, pushServices, type TestBrowser, testBrowser } from "./push-services.ts";
@@ -29,6 +20,7 @@ import {
 	forgetDevices,
 	notify,
 	onPage,
+	prefer,
 	register,
 	sent,
 	showSession,
@@ -55,7 +47,8 @@ afterEach(async () => {
 
 const said = (): Notification => ({
 	type: "aisroilov.pager.failed",
-	audience: { kind: "session", session: world.session },
+	people: [world.owner.person],
+	about: { kind: "session", session: world.session },
 	message: "No model.",
 });
 
@@ -163,14 +156,19 @@ it("lets a person see, remove and test only their own devices", async () => {
 	);
 });
 
-it("tells only people who may see the session", async () => {
+it("tells the people named, and of a session or a place only who may know of it", async () => {
 	const [owners, anns] = [testBrowser("owner"), testBrowser("ann")];
 	const ann = await person(world.server, { name: "Ann" }, context);
 	await turnOn(world, world.owner, owners);
 	await turnOn(world, ann, anns);
-	assert.deepEqual(await told(said(), [owners, anns]), ["owner"]);
+	const both = { ...said(), people: [world.owner.person, ann.person] };
+	const place = { ...both, about: { kind: "place", place: world.session } } as const;
+	assert.deepEqual(await told(both, [owners, anns]), ["owner"]);
+	assert.deepEqual(await told(place, [owners, anns]), ["owner"]);
 	await showSession(world, ann, "viewer");
-	assert.deepEqual(await told(said(), [owners, anns]), ["owner", "ann"]);
+	assert.deepEqual(await told(both, [owners, anns]), ["owner", "ann"]);
+	assert.deepEqual(await told(place, [owners, anns]), ["owner", "ann"]);
+	assert.deepEqual(await told({ ...said(), people: [ann.person] }, [owners, anns]), ["ann"]);
 });
 
 it("forgets a device whose sign-in ended or whose address is gone, keeps one that was refused", async () => {
@@ -197,15 +195,20 @@ it("forgets a device whose sign-in ended or whose address is gone, keeps one tha
 	assert.deepEqual(await told(said(), all), ["redirected"]);
 });
 
-it("tries again after a temporary failure (slow)", async () => {
-	const phone = testBrowser("phone");
+it("tries again after a temporary failure, but for who may no longer know (slow)", async () => {
+	const [phone, anns] = [testBrowser("phone"), testBrowser("ann")];
+	const ann = await person(world.server, { name: "Ann" }, context);
+	await showSession(world, ann, "viewer");
 	await turnOn(world, world.owner, phone);
-	services.answer(phone.address.endpoint, 503);
-	await notify(world, said());
-	await services.received(1);
-	services.answer(phone.address.endpoint, 201);
+	await turnOn(world, ann, anns);
+	for (const { address } of [phone, anns]) services.answer(address.endpoint, 503);
+	const about = { kind: "place", place: world.session } as const;
+	await notify(world, { ...said(), people: [world.owner.person, ann.person], about });
+	await services.received(2);
+	for (const { address } of [phone, anns]) services.answer(address.endpoint, 201);
+	await showSession(world, ann, "none");
 	await sent(world);
-	assert.equal(phone.shown(services).length, 2);
+	assert.deepEqual([phone.shown(services).length, anns.shown(services).length], [2, 1]);
 });
 
 it("tells a tag once per time, and nothing old", async () => {
@@ -232,10 +235,7 @@ it("tells nobody about a session they look at, on any device, and takes the earl
 		const { watched } = await ctx.get(MyDevices, {});
 		assert.deepEqual(await until(watched, (places) => places.length > 0, ctx), [session]);
 		assert.deepEqual(await told(said(), [phone]), []);
-		assert.deepEqual(
-			await told({ ...said(), audience: { kind: "people", people: [world.owner.person], place: session } }, [phone]),
-			[],
-		);
+		assert.deepEqual(await told({ ...said(), about: { kind: "place", place: session } }, [phone]), []);
 	});
 	await asServer(world, async (ctx) =>
 		until((await ctx.get(Watching, {})).byPerson, (by) => Object.keys(by).length === 0, ctx),
@@ -269,9 +269,9 @@ it("takes back what is over, from everyone who was told or from some", async () 
 	const own = await turnOn(world, world.owner, phone);
 	const tagged = { ...said(), tag: "build", at: epochNow() };
 	await told(tagged, [phone]);
-	const clear = (people?: PersonId[]) =>
+	const clear = (people?: PersonId[], type = said().type) =>
 		asServer(world, async (ctx) => {
-			const args = { type: said().type, tag: "build", ...(people === undefined ? {} : { people }) };
+			const args = { type, tag: "build", ...(people === undefined ? {} : { people }) };
 			return (await ctx.get(Pager, {})).clear(args, ctx);
 		});
 	await onPage(world, own, async (ctx) => {
@@ -280,6 +280,7 @@ it("takes back what is over, from everyone who was told or from some", async () 
 		await (await ctx.get(MyDevices, {})).cleared.on(({ value }) => {
 			if (heard.push(value.tag) === 2) twice.resolve();
 		}, ctx);
+		await refused(clear(undefined, "aisroilov.pager.nothing"), "invalid");
 		await clear([]);
 		await clear([world.owner.person]);
 		await clear();
@@ -291,10 +292,7 @@ it("takes back what is over, from everyone who was told or from some", async () 
 it("leaves the text out for a person who hides it, on all their devices", async () => {
 	const phone = testBrowser("phone");
 	const own = await turnOn(world, world.owner, phone);
-	const show = (value: boolean) =>
-		onPage(world, own, async (ctx) =>
-			(await ctx.get(MyPreferences, { key: ShowText.name })).set({ version: 1, value }, ctx),
-		);
+	const show = (value: boolean) => prefer(world, own, ShowText, value);
 	const asked = { ...said(), title: "Which key?" };
 	await told(asked, [phone]);
 	await show(false);
@@ -309,54 +307,17 @@ it("leaves the text out for a person who hides it, on all their devices", async 
 	);
 });
 
-it("lets the nearest switches decide, and tells nobody where they are disabled", async () => {
-	const phone = testBrowser("phone");
-	await turnOn(world, world.owner, phone);
-	const { session, owner } = world;
-	const whole: Notification = { ...said(), audience: { kind: "people", people: [owner.person] } };
-	const { thing } = await asServer(world, async (ctx) =>
-		makeThing(
-			await ctx.get(Things, {}),
-			SettingsKind,
-			{
-				workspace: session,
-				name: "Notifications",
-				input: { changed: {} },
-				by: { kind: "person", person: owner.person },
-			},
-			ctx,
-		),
-	);
-	const change = (type: string, on: boolean) =>
-		world.server.host.root(
-			async (ctx) => {
-				const settings = withTicks(await ctx.get(SettingsKind.contract, { workspace: session, thing }), "edit");
-				return settings?.switchType({ type, on }, ctx);
-			},
-			context,
-			{ principal: owner },
-		);
-	assert.deepEqual(await change("aisroilov.pager.finished-for-agent", true), {
-		"aisroilov.pager.finished-for-agent": true,
-	});
-	assert.deepEqual(await change("aisroilov.pager.finished-for-agent", false), {}, "the default is not stored");
-	await refused(change("example.unknown", true), "invalid");
-	assert.deepEqual(await told(said(), [phone]), ["phone"]);
-	assert.deepEqual(await change("aisroilov.pager.failed", false), { "aisroilov.pager.failed": false });
-	assert.deepEqual(await told(said(), [phone]), []);
-	assert.deepEqual(await told(whole, [phone]), ["phone"], "the session's switches are its own");
-
-	const things = await thingsStore(world.server.host, context);
-	await things.remove({ workspace: session, thing }, context);
-	assert.deepEqual(await told(said(), [phone]), ["phone"]);
-	const above = await asServer(
-		world,
-		async (ctx) => (await ctx.get(OneThing, { kind: SettingsKind.name })).thing.value,
-	);
-	const item = { kind: "thing", thing: above as ThingId } as const;
-	const disable = (shown?: false) =>
-		things.setSwitch({ workspace: session, item, ...(shown === undefined ? {} : { shown }) }, context);
-	await disable(false);
-	assert.deepEqual(await told(said(), [phone]), []);
-	await disable();
+it("lets each person switch a type off for themselves, but for what they asked for", async () => {
+	const [owners, anns] = [testBrowser("owner"), testBrowser("ann")];
+	const ann = await person(world.server, { name: "Ann" }, context);
+	await showSession(world, ann, "viewer");
+	const own = await turnOn(world, world.owner, owners);
+	await turnOn(world, ann, anns);
+	const both = { ...said(), people: [world.owner.person, ann.person] };
+	await prefer(world, own, TypeSwitches, { "aisroilov.pager.failed": false });
+	assert.deepEqual(await told(both, [owners, anns]), ["ann"]);
+	assert.deepEqual(await told({ ...both, always: true }, [owners, anns]), ["owner", "ann"]);
+	await prefer(world, own, TypeSwitches, {});
+	assert.deepEqual(await told(both, [owners, anns]), ["owner", "ann"]);
+	assert.deepEqual(await told({ ...both, type: "aisroilov.pager.finished" }, [owners, anns]), [], "off at first");
 });

@@ -1,7 +1,6 @@
-// Notifications in a person's own settings: this device on or off, a test, whether they show text, the way to the
-// switches of each type, and the person's other devices.
+// Notifications in a person's own settings: this device on or off, a test, whether they show text, the types they want,
+// and their other devices.
 import { IconButton, Notice, Stack } from "@earendil-works/elanor-react";
-import { idOf, PI_WORKSPACE } from "@earendil-works/pi-roam/v1";
 import {
 	ActionRow,
 	ConfirmPopover,
@@ -14,35 +13,31 @@ import {
 	SwitchRow,
 	useAction,
 	useHeld,
-	useLinks,
 	useMessages,
-	useThings,
-	useWorkspace,
 	ValueRow,
 } from "@earendil-works/pi-roam/v1/web";
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
-import { SettingsKind } from "../core/place-settings.ts";
 import { ShowText } from "../core/show-text.ts";
+import { isOn, switched, TypeSwitches } from "../core/type-switches.ts";
 import { messages } from "../messages.ts";
-import { type MyDevice, MyDevices } from "../own.ts";
+import { type MyDevice, MyDevices, TypeList } from "../own.ts";
 import type { ThisDevice } from "./device.ts";
 import { useOwnRow, useThisDevice } from "./this-device.ts";
 
 /** The room Pi's own sections leave under their title. */
 const SECTION = { paddingBlockStart: "var(--semantic-dimension-space-padding-medium)" };
-const INFO = ["info"] as const;
+const TYPES = ["types"] as const;
 const READ = ["key", "devices"] as const;
 type Mine = Held<typeof MyDevices, typeof READ>;
 
 export function MyNotifications() {
 	const hold = useHeld(MyDevices, {}, READ);
-	const types = useTypesHref();
 	const { t } = useMessages(messages);
 	const device = useThisDevice();
 	const own = useOwnRow(hold.kind === "ready" ? hold.held.data.devices : undefined);
 	if (hold.kind === "failed") return <ErrorLine text={hold.error} />;
 	if (hold.kind === "unavailable") return <NotAvailable />;
-	if (hold.kind === "loading" || types.kind === "loading" || device === undefined) return null;
+	if (hold.kind === "loading" || device === undefined) return null;
 	const { devices } = hold.held.data;
 	const { standing } = device;
 	const why = standing === "allowed" || standing === "notAsked" ? undefined : standing;
@@ -57,24 +52,12 @@ export function MyNotifications() {
 			{/* Lists beside each other read as one. */}
 			<div>
 				{why === undefined ? <DeviceRows device={device} mine={hold.held} own={own} /> : null}
-				<WhatShows types={types.href} />
+				<Previews />
 			</div>
+			<Types />
 			<OtherDevices mine={hold.held} others={devices.filter((row) => row !== own)} />
 		</Stack>
 	);
-}
-
-/** The whole Pi's switches in its Settings, no `href` for someone who may not see them. */
-function useTypesHref(): { readonly kind: "loading" } | { readonly kind: "known"; readonly href: string | undefined } {
-	const links = useLinks();
-	const pi = useWorkspace(PI_WORKSPACE, INFO);
-	const listed = useThings(PI_WORKSPACE, { kind: SettingsKind });
-	if (pi.kind === "loading" || listed.kind === "loading") return { kind: "loading" };
-	const [row] = listed.kind === "ready" ? listed.rows : [];
-	const thing = row === undefined ? undefined : idOf(SettingsKind, row);
-	if (pi.kind !== "ready" || thing === undefined) return { kind: "known", href: undefined };
-	const { workspace } = pi.held.data.info;
-	return { kind: "known", href: links.href({ kind: "thing", workspace, thing }, { kind: "settings" }) };
 }
 
 type DeviceProps = { readonly device: ThisDevice; readonly mine: Mine; readonly own: MyDevice | undefined };
@@ -118,8 +101,7 @@ function DeviceRows({ device, mine, own }: DeviceProps) {
 	);
 }
 
-/** What a person's notifications show, and the way to which there are. */
-function WhatShows({ types }: { readonly types: string | undefined }) {
+function Previews() {
 	const { t } = useMessages(messages);
 	const [isShown, setShown] = usePreference(ShowText);
 	const action = useAction();
@@ -133,12 +115,38 @@ function WhatShows({ types }: { readonly types: string | undefined }) {
 					label={t("showText")}
 					onChange={(on) => void action.overlap((ctx) => setShown(on, ctx))}
 				/>
-				{types === undefined ? null : (
-					<ValueRow data={{ "data-pager-types": "" }} href={types} label={t("types")} />
-				)}
 			</RowList>
 			<ErrorLine text={action.error} />
 		</>
+	);
+}
+
+function Types() {
+	const { t } = useMessages(messages);
+	const hold = useHeld(TypeList, {}, TYPES);
+	const [changed, setChanged] = usePreference(TypeSwitches);
+	const action = useAction();
+	if (hold.kind === "failed") return <ErrorLine text={hold.error} />;
+	if (hold.kind !== "ready") return null;
+	return (
+		<Stack align="stretch" gap="xxSmall">
+			<RowHeading>{t("types")}</RowHeading>
+			<RowList>
+				{hold.held.data.types.map((type) => (
+					<SwitchRow
+						checked={isOn(type, changed)}
+						data={{ "data-pager-type": type.name }}
+						description={type.description}
+						disabled={action.pending}
+						key={type.name}
+						label={type.title}
+						// One after another: each writes all of them.
+						onChange={(on) => void action.run((ctx) => setChanged(switched(changed, type, on), ctx))}
+					/>
+				))}
+			</RowList>
+			<ErrorLine text={action.error} />
+		</Stack>
 	);
 }
 

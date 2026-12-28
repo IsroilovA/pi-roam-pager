@@ -10,13 +10,13 @@ import {
 	str,
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
-import { MyPreferences, readPreferenceValue } from "@earendil-works/pi-roam/v1/preferences";
 import { ServerRuntime } from "@earendil-works/pi-roam/v1/server";
 import { PiPath } from "../own.ts";
 import { pagerPlugin } from "../plugin.ts";
 import { opensAt } from "../spec/schemas.ts";
 import { isSignedIn } from "./access.ts";
-import { type Device, Devices } from "./devices.ts";
+import { Devices } from "./devices.ts";
+import { preferenceOf } from "./preference-of.ts";
 import { payloadOf } from "./push/message.ts";
 import { Handed, handOver } from "./push/push-service.ts";
 import { VapidKeys } from "./push/vapid-keys.ts";
@@ -52,17 +52,6 @@ export function serveSender(host: FacetHost<PiRoamPrincipal>): void {
 		const vapid = self.get(VapidKeys, {});
 		const runtime = self.registry(ServerRuntime);
 
-		/** Pi gives a preference only to the person it is of. */
-		const showsText = ({ person }: Device, ctx: Parameters<typeof devices.get>[1]) =>
-			runtime.value.host.root(
-				async (as) => {
-					const { current } = await as.get(MyPreferences, { key: ShowText.name });
-					return readPreferenceValue(ShowText, current.value);
-				},
-				ctx,
-				{ principal: { kind: "person", person, name: "" } },
-			);
-
 		return {
 			send: async ({ signIn, told }, ctx) => {
 				const device = await devices.get({ signIn }, ctx);
@@ -74,7 +63,7 @@ export function serveSender(host: FacetHost<PiRoamPrincipal>): void {
 				const { source, about, title, message, open, tag, place } = told;
 				const { address, origin, host } = device;
 				const from = host === undefined ? source : `${host.name} · ${source}`;
-				const text = await showsText(device, ctx);
+				const text = await preferenceOf(runtime.value, device.person, ShowText, ctx);
 				const payload = payloadOf({
 					title: text && title !== undefined ? `${from}: ${title}` : from,
 					body: (text ? message : undefined) ?? about,

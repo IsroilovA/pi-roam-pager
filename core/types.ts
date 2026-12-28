@@ -1,4 +1,4 @@
-// Serves the registry of notification types and its list for pages and agents.
+// Serves the registry of notification types and its list for pages.
 import {
 	allow,
 	collectedByKey,
@@ -22,8 +22,7 @@ export function serveTypes(host: FacetHost<PiRoamPrincipal>): void {
 			),
 		}),
 		{
-			admit: (_params, principal) =>
-				constant(principal.kind === "server" ? deny("pager: people and agents only") : allow({})),
+			admit: (_params, principal) => constant(principal.kind === "person" ? allow({}) : deny("pager: people only")),
 		},
 	);
 }

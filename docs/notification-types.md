@@ -1,6 +1,6 @@
 # Notify people from your plugin
 
-Your plugin adds a type of notification to Pager and notifies people with it. Every place then has a switch for it, and
+Your plugin adds a type of notification to Pager and notifies people with it. Everyone then has a switch for it, and
 Pager takes care of devices, access, sending and trying again.
 
 ## Set up
@@ -31,7 +31,8 @@ export default defineFacet((host, self) => {
 				await pager.notify(
 					{
 						type: PollClosed.name,
-						audience: { kind: "people", people: voters, place: workspace },
+						people: voters,
+						about: { kind: "place", place: workspace },
 						title: "Lunch",
 						message: "Pizza won.",
 						tag: poll,
@@ -52,13 +53,15 @@ A whole small plugin is in Pager's repository, `test/polls/`.
 | Field | Meaning |
 | --- | --- |
 | `type` | A type you added. An unknown one is refused |
-| `audience` | `{ kind: "session", session }`: everyone who may see it. Or `{ kind: "people", people, place? }`: check yourself that they may know |
+| `people` | Whom to tell |
+| `about` | `{ kind: "session", session }` or `{ kind: "place", place }`: only those of them who may read the session, or have a role at the place, are told. Left out: your plugin |
+| `always` | `true` tells also those who switched your type off, for something they asked for themselves |
 | `title`, `message` | Shown after the name of the place, or of your plugin where there is none. Someone who turned previews off sees only that name and your type's title, so never put anything private in those |
 | `open` | The page a tap opens, a path in this Pi. Left out: the place |
-| `tag` | What it is about, a name of your own. A later notification with the same tag takes the place of the earlier one |
+| `tag` | A name of your own, shared by all your types. A later notification with the same tag takes the place of the earlier one |
 | `at` | When it happened. Left out: now |
 
-The switches nearest to the session or `place` decide. Someone looking at that session is not notified.
+Someone looking at the session is not notified.
 
 **Calling again is safe with `tag` and `at`:** nobody is told a tag twice for the same time or an older one. So after a
 restart, call it for whatever happened lately instead of keeping a record of your own. What is over an hour old is

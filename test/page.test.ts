@@ -1,28 +1,32 @@
 // The page on a whole Pi in a real browser: turning a device on in a person's settings, a notification coming to its
-// real service worker, a tap, a place's switches and Override here. Full pages, because the service worker, the
+// real service worker, a tap, a person's switches and the bell. Full pages, because the service worker, the
 // permission and the address are the page's own. Only the push service is a stand-in: the test hands each push to the
 // service worker as the browser would.
 import assert from "node:assert/strict";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { it } from "node:test";
-import { BACKGROUND_CONTEXT as context, type SessionId, sessionOf, until, withTicks } from "@earendil-works/pi-roam/v1";
+import { BACKGROUND_CONTEXT as context, sessionOf, until, uuidv7, withTicks } from "@earendil-works/pi-roam/v1";
 import { makeWorkspace, Things } from "@earendil-works/pi-roam/v1/server";
-import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { AgentConversation, ROOT_MAIN, SessionControl, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
 	BROWSER_SKIP,
 	type Browser,
+	callAnswer,
 	DESKTOP,
+	ids,
 	type OpenedPage,
 	openPage,
 	owner,
 	PHONE,
 	SHOTS,
-	thingsStore,
+	TEST_MODEL_PROVIDER,
+	testModelProvider,
 	type Viewport,
 } from "@earendil-works/pi-roam/v1/testing";
 import { Pager } from "../contract.server.ts";
 import { Devices } from "../core/devices.ts";
-import { SettingsKind } from "../core/place-settings.ts";
 import { WORKER_PATH, WORKER_SCOPE } from "../core/service-worker-names.ts";
 import { pushServices, type Shown, testBrowser } from "./push-services.ts";
 import { pushStandIn } from "./push-stand-in.ts";
@@ -66,7 +70,12 @@ for (const [name, viewport, colorScheme] of [
 					server.host.root(
 						async (ctx) =>
 							(await ctx.get(Pager, {})).notify(
-								{ type: "aisroilov.pager.failed", audience: { kind: "session", session }, message },
+								{
+									type: "aisroilov.pager.failed",
+									people: [page.as.person],
+									about: { kind: "session", session },
+									message,
+								},
 								ctx,
 							),
 						context,
@@ -142,43 +151,82 @@ it("renews a changed address at the page's start, without asking", { skip: BROWS
 	}
 });
 
-it(
-	"switches a type, found from one's own settings, and a place below overrides it",
-	{ skip: BROWSER_SKIP },
-	async () => {
-		const page = await opened(DESKTOP, "light");
-		try {
-			const { browser, server } = page;
-			const session = await makeSession(page);
-			const [finished, failed] = ["finished", "failed"].map((name) => `[data-pager-type="aisroilov.pager.${name}"]`);
-			const isOn = (row: string | undefined) => `document.querySelector(\`${row} [data-checked]\`) !== null`;
-			await page.open(MINE);
-			await browser.wait(`document.querySelector("[data-pager-types]") !== null`);
-			await browser.click("[data-pager-types]");
-			await browser.wait(`document.querySelector(\`${finished}\`) !== null`);
-			await browser.screenshot(join(SHOTS, "pager-types.png"));
-			await browser.click(finished!);
-			await browser.wait(`!(${isOn(finished)})`);
+it("switches a type in one's own settings", { skip: BROWSER_SKIP }, async () => {
+	const page = await opened(DESKTOP, "light");
+	try {
+		const { browser, server } = page;
+		const row = (name: string) => `[data-pager-type="aisroilov.pager.${name}"]`;
+		const isOn = (name: string) => `document.querySelector(\`${row(name)}[data-checked]\`) !== null`;
+		await page.open(MINE);
+		await browser.wait(`document.querySelector(\`${row("finished")}\`) !== null`);
+		assert.deepEqual(
+			[await browser.evaluate(isOn("finished")), await browser.evaluate(isOn("failed"))],
+			[false, true],
+		);
+		await browser.click(row("finished"));
+		await browser.wait(`${isOn("finished")} && document.querySelector(\`${row("failed")}\`).ariaDisabled !== "true"`);
+		await browser.click(row("failed"));
+		await browser.wait(`${isOn("finished")} && !(${isOn("failed")})`);
+		await page.open(MINE);
+		await browser.wait(`${isOn("finished")} && !(${isOn("failed")})`);
+		assert.deepEqual([browser.errors, server.errors], [[], []]);
+	} finally {
+		await page.close(context);
+	}
+});
 
-			await page.open(`/at/w/${session}/settings`);
-			await browser.wait(saying("Notifications"));
-			await browser.evaluate(`${saying("Notifications")}.click()`);
-			await browser.wait(`document.querySelector(\`${finished}\`) !== null`);
-			assert.equal(await browser.evaluate(isOn(finished)), false, "as above");
-			await browser.evaluate(`${saying("Override here")}.click()`);
-			await browser.wait(`document.querySelector(\`[role=dialog] ${failed}\`) !== null`);
-			await browser.screenshot(join(SHOTS, "pager-override.png"));
-			await browser.click(`[role=dialog] ${failed}`);
-			await browser.evaluate(`${saying("Make")}.click()`);
-			const byPlace = () => switchesAt(page, session);
-			for (let own = await byPlace(); own === undefined; own = await byPlace()) await pause();
-			assert.deepEqual(await byPlace(), { "aisroilov.pager.finished": false, "aisroilov.pager.failed": false });
-			assert.deepEqual([browser.errors, server.errors], [[], []]);
+for (const [name, viewport, colorScheme] of [
+	["desktop", DESKTOP, "light"],
+	["phone", PHONE, "dark"],
+] as const)
+	it(
+		`offers the bell while the agent works, to someone with a device on (${name})`,
+		{ skip: BROWSER_SKIP },
+		async () => {
+			const page = await opened(viewport, colorScheme, [TEST_MODEL_PROVIDER]);
+			try {
+				const { browser, server } = page;
+				const session = await workingWithBell(page, name);
+				await browser.screenshot(join(SHOTS, `pager-bell-off-${name}.png`));
+				await browser.click("[data-pager-bell]");
+				await browser.wait(`document.querySelector('[data-pager-bell="on"]') !== null`);
+				await browser.screenshot(join(SHOTS, `pager-bell-on-${name}.png`));
+				await server.host.root(async (ctx) => (await ctx.get(SessionControl, { session })).stop({}, ctx), context);
+				await browser.wait(`document.querySelector("[data-pager-bell]") === null`);
+				assert.deepEqual([browser.errors, server.errors], [[], []]);
+			} finally {
+				await page.close(context);
+			}
+		},
+	);
+
+for (const [name, viewport] of [
+	["desktop", DESKTOP],
+	["phone", PHONE],
+] as const)
+	it(`says that a press of the bell failed, without hovering (${name})`, { skip: BROWSER_SKIP }, async () => {
+		const broken = mkdtempSync(join(tmpdir(), "pi-roam-pager-broken-"));
+		cpSync(PLUGIN, broken, { recursive: true });
+		const file = join(broken, "types", "bells.ts");
+		const press = "press: async ({ on }, ctx) => {";
+		const code = readFileSync(file, "utf8");
+		assert.ok(code.includes(press));
+		writeFileSync(file, code.replace(press, `${press} if (on) throw new Error("It broke.");`));
+		const page = await opened(viewport, "light", [TEST_MODEL_PROVIDER], broken);
+		try {
+			const { browser } = page;
+			await workingWithBell(page, name);
+			await browser.click("[data-pager-bell]");
+			await browser.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: 5, y: 5 });
+			const says = `document.querySelector("[data-pager-bell-says]")?.innerText ?? ""`;
+			await browser.wait(`(${says}).includes("It broke.")`);
+			assert.ok(await browser.evaluate(`document.querySelector('[data-pager-bell="off"]') !== null`));
+			await browser.screenshot(join(SHOTS, `pager-bell-failed-${name}.png`));
 		} finally {
 			await page.close(context);
+			rmSync(broken, { recursive: true, force: true });
 		}
-	},
-);
+	});
 
 it("says what is in the way", { skip: BROWSER_SKIP }, async () => {
 	const page = await opened(PHONE, "light");
@@ -207,28 +255,48 @@ it("says what is in the way", { skip: BROWSER_SKIP }, async () => {
 	}
 });
 
-const opened = (viewport: Viewport, colorScheme: "light" | "dark") =>
+const opened = (viewport: Viewport, colorScheme: "light" | "dark", others: readonly string[] = [], plugin = PLUGIN) =>
 	openPage(
-		{ plugins: [PLUGIN], as: owner, viewport, colorScheme, serviceWorker: "notifications are shown by one" },
+		{
+			plugins: [plugin, ...others],
+			as: owner,
+			viewport,
+			colorScheme,
+			serviceWorker: "notifications are shown by one",
+		},
 		context,
 	);
 
-const pause = () => new Promise((resolve) => setTimeout(resolve, 50));
-
-/** The page's link or button that says `text`, as an expression. */
-const saying = (text: string) =>
-	`[...document.querySelectorAll("a, button")].find((one) => one.innerText.startsWith("${text}"))`;
-
-/** The switches changed in `session`'s own settings, `undefined` while it has none. */
-async function switchesAt({ server }: OpenedPage, session: SessionId) {
-	const things = await thingsStore(server.host, context);
-	const place = (await things.placesIn(session, context)).find(({ kind }) => kind === SettingsKind.name);
-	if (place === undefined) return undefined;
-	return server.host.root(async (ctx) => {
-		const settings = await ctx.get(SettingsKind.contract, { workspace: session, thing: place.thing });
-		return withTicks(settings, "read")?.changed.value;
-	}, context);
+/** Opens a session whose agent works, on a device that is on: then its bell is there, and not before. */
+async function workingWithBell(page: OpenedPage, name: string) {
+	const { browser, server } = page;
+	const session = await makeSession(page, [callAnswer("codemode", { code: "for (;;);" })]);
+	await browser.call("Page.addScriptToEvaluateOnNewDocument", { source: pushStandIn(testBrowser(name).address) });
+	await page.open(`/at/w/${session}`);
+	await server.host.root(
+		async (ctx) => {
+			const held = await ctx.get(AgentConversation, { session, conversation: ROOT_MAIN });
+			await withTicks(held, "send")!.submit({ parts: ["Go on"], whenBusy: "followUp", requestId: uuidv7() }, ctx);
+		},
+		context,
+		{ principal: page.as },
+	);
+	await browser.wait(`document.querySelector('[aria-label="Stop"], [data-composer-stop]') !== null`);
+	assert.ok(await browser.evaluate(`document.querySelector("[data-pager-bell]") === null`), "no device is on");
+	await page.open(MINE);
+	await browser.wait(`document.querySelector("[data-pager-here]") !== null`);
+	await browser.click("[data-pager-here]");
+	await browser.wait(`document.querySelector("[data-pager-test]:enabled") !== null`);
+	// The bell is there also with every finish switched on: that is only for what one asked for.
+	const finished = '[data-pager-type="aisroilov.pager.finished"]';
+	await browser.click(finished);
+	await browser.wait(`document.querySelector('${finished}[data-checked]') !== null`);
+	await page.open(`/at/w/${session}`);
+	await browser.wait(`document.querySelector('[data-pager-bell="off"]') !== null`);
+	return session;
 }
+
+const pause = () => new Promise((resolve) => setTimeout(resolve, 50));
 
 /** Asks until a promise of the page's answers true: `Browser.wait` takes the promise itself for true. */
 async function eventually(browser: Browser, expression: string): Promise<void> {
@@ -243,12 +311,17 @@ async function allowNotifications(browser: Browser, origin: string): Promise<voi
 	await browser.call("Browser.grantPermissions", { origin, browserContextId, permissions: ["notifications"] });
 }
 
-async function makeSession({ server, as }: OpenedPage) {
+/** With `script`, its agent answers from it. */
+async function makeSession({ server, as }: OpenedPage, script?: readonly string[]) {
 	const made = await server.host.root(async (ctx) => {
 		const things = await ctx.get(Things, {});
 		const by = { kind: "person", person: as.person } as const;
 		const workspace = await things.pi({}, ctx);
-		return makeWorkspace(things, SessionWorkspace, { workspace, name: "Fix login", input: {}, by }, ctx);
+		const provider =
+			script === undefined ? undefined : await testModelProvider(server, { workspace, by: as, script }, context);
+		const model = { model: ids.model("faux-1"), thinking: "off" } as const;
+		const input = provider === undefined ? {} : { model: { ...model, provider } };
+		return makeWorkspace(things, SessionWorkspace, { workspace, name: "Fix login", input, by }, ctx);
 	}, context);
 	return sessionOf(made.workspace);
 }

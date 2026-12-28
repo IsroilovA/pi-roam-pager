@@ -78,7 +78,8 @@ export function notificationOf(view: RequestView, person: PersonId): Notificatio
 	const message = (why || waiting)?.slice(0, 1000);
 	return {
 		type: NeedsYou.name,
-		audience: { kind: "people", people: [person], place: workspace },
+		people: [person],
+		about: { kind: "place", place: workspace },
 		title: description.slice(0, 200),
 		...(message ? { message } : {}),
 		open: `/at/w/${workspace}/-/~inbox/${encodeURIComponent(request)}?app=pi.coding.app`,

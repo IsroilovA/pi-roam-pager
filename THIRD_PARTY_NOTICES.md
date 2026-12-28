@@ -1,6 +1,6 @@
 # Third-party notices
 
-Pager contains code adapted from these projects, all under the MIT License below.
+Pager contains code adapted from these projects, under the MIT License below.
 
 - [Alerts](https://github.com/jan-bures/pi-roam-plugins/tree/b8b2aee6e3654493e7985f37f01d70ee354e27f7/alerts):
   Copyright (c) 2026 Jan Bureš. In `core/service-worker.ts`, `page/this-browser.ts`, `page/page-hold.tsx`,
@@ -8,6 +8,10 @@ Pager contains code adapted from these projects, all under the MIT License below
 - [Reach](https://github.com/ronsanzone/pi-roam-plugins/tree/ec1d6b3558f5c1f0ff45bab12b20a5574bdf3955/plugins/reach):
   Copyright (c) 2026 Ron Sanzone. The list of push services in `own.ts`, which Reach has from
   [Pi Pocket](https://github.com/TannerMidd/pi-pocket), Copyright (c) 2026 Tanner Middleton.
+
+The shapes in `page/bell-icons.tsx` are `notifications` and `notifications_active` of Google's
+[Material Symbols](https://github.com/google/material-design-icons), under the
+[Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).
 
 ## MIT License
 

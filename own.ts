@@ -15,6 +15,7 @@ import {
 	VIEW_ID_PATTERN,
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
+import { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
 import { pagerPlugin } from "./plugin.ts";
 import { Host } from "./spec/schemas.ts";
 
@@ -86,7 +87,7 @@ export const VisiblePage = pagerPlugin.remote(
 	{ linger: false },
 );
 
-/** The types of notifications, as Settings and agents see them. */
+/** The types of notifications, as a person's settings list them. */
 export const TypeList = pagerPlugin.remote("type-list", {
 	version: 1,
 	params: {},
@@ -95,12 +96,25 @@ export const TypeList = pagerPlugin.remote("type-list", {
 	state: { types: arr(obj({ name: str(), title: str(), description: opt(str()), on: bool() })) },
 });
 
-/** Tells the people who may see the calling agent's session. */
+/** The caller's bell in a session: they are told once when its agent is done, whatever their switches say. */
+export const Bell = pagerPlugin.remote("bell", {
+	version: 1,
+	params: { session: SessionId },
+	hostAddress: () => Server(),
+	admission: obj({ person: PersonId }),
+	state: { on: bool() },
+	methods: { press: method(obj({ on: bool() })) },
+});
+
+/** What the calling agent has to say to people who may see its session. */
 export const AgentNotifications = pagerPlugin.remote("agent-notifications", {
 	version: 1,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({ session: SessionId }),
 	state: {},
-	methods: { notify: method(obj(SAID)) },
+	methods: {
+		/** `to` left out: the last person who wrote in `conversation`. Refused where nobody did. */
+		notify: method(obj({ ...SAID, conversation: ConversationKey, to: opt(arr(PersonId)) })),
+	},
 });

@@ -1,7 +1,8 @@
 // Who may still be told something, asked again right before each push.
-import { type Ctx, callerKeyOf, type PersonId, type SessionId } from "@earendil-works/pi-roam/v1";
-import { SessionAccess } from "@earendil-works/pi-roam/v1/server";
+import { type Ctx, callerKeyOf, type PersonId, until } from "@earendil-works/pi-roam/v1";
+import { Gives, SessionAccess } from "@earendil-works/pi-roam/v1/server";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
+import type { About } from "../contract.server.ts";
 import type { Device } from "./devices.ts";
 
 const PAGE = 200;
@@ -17,7 +18,13 @@ export async function isSignedIn({ person, signIn }: Device, ctx: Ctx): Promise<
 	return false;
 }
 
-export async function maySee(person: PersonId, session: SessionId, ctx: Ctx): Promise<boolean> {
-	const access = await ctx.get(SessionAccess, { session, callerKey: callerKeyOf({ kind: "person", person }) });
-	return access.answer.value?.ticks.includes("read") === true;
+/** Whether `person` may know of it: reads the session's conversation, or has any role at the place. */
+export async function mayKnow(person: PersonId, about: About, ctx: Ctx): Promise<boolean> {
+	const callerKey = callerKeyOf({ kind: "person", person });
+	if (about.kind === "session") {
+		const { answer } = await ctx.get(SessionAccess, { session: about.session, callerKey });
+		return (await until(answer, () => true, ctx))?.ticks.includes("read") === true;
+	}
+	const { answers } = await ctx.get(Gives, { workspace: about.place, callerKey });
+	return (await until(answers, () => true, ctx))[about.place]?.ticks.includes("present") === true;
 }

@@ -26,7 +26,7 @@ export default defineFacet((host, self) => {
 				pager.notify(
 					{
 						type: PollClosed.name,
-						audience: { kind: "people", people: voters },
+						people: voters,
 						title: "Lunch",
 						message: "Pizza won.",
 						open: "/at/w/poll",

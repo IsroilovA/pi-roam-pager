@@ -44,19 +44,21 @@ A browser notifies you once: through the app or at the Pi's own address, whereve
 | Notification | When an agent | At first |
 | --- | --- | --- |
 | **Needs you** | puts something new in your Inbox | on |
-| **Finished** | is done with what a person asked for, its subagents too | on |
-| **Failed** | fails; not when someone stops it | on |
+| **Failed** | fails in a session where you were the last person to write; not when someone stops it | on |
 | **Sent you a message** | notifies you because you asked it to, for example once a build is done | on |
-| **Answered an automation** | answers a schedule or another plugin, such as a coordinator with its threads' reports | on |
-| **Answered another agent** | answers one, such as a coordinator's thread | off |
+| **Finished** | is done with what you asked for, its subagents too | off |
 
-An agent that asks you something and then stops doesn't count as finished too.
+**The bell** beside Send, there while an agent works, notifies you once when it is done or failed, whoever asked. It goes
+by itself, also when someone stops the agent; press it again to take it back. You see it once notifications are on for
+one of your devices.
 
-**Notification types** in your settings leads to the switches for the whole Pi. A project or a session has the same
-**Notifications** in its own Settings: **Override here** gives it switches of its own, for itself and everything below.
-They apply to everyone there. Agents you made Admin of a place can switch them too.
+What a schedule or another agent asked for tells nobody that it finished. Ask the agent to notify you when there is
+something to report.
 
-- You are notified about sessions you may see and requests for you, on the devices you are signed in on.
+The switches are in your settings, **Notifications**. They are yours alone, and the same on all your devices.
+
+- An agent isn't done while something it asked people is open or a subagent still works; the bell waits too.
+- You are only notified about what you may see, on the devices you are signed in on.
 - You aren't notified about a session you have open in front of you, on any device. Looking at a session takes its
   notifications away on your other devices with Pi open; a request's go once it is answered. iPhones may keep them.
 - With **Show previews** off, a notification shows only where it comes from and its type.
@@ -69,7 +71,7 @@ Microsoft), which sees when something was sent, not what. An app around Pi gets 
 
 ## Other plugins
 
-Your plugin can add its own kind of notification, with a switch in every place:
+Your plugin can add its own kind of notification, with a switch in everyone's settings:
 [docs/notification-types.md](docs/notification-types.md).
 
 ## Apps that show Pis in a frame
@@ -86,7 +88,7 @@ npm test
 npm run test:page   # in a real browser; CHROMIUM_BIN names one it doesn't find
 ```
 
-`core/` knows devices, access, switches and sending, and no event; each file in `types/` adds a type of notification;
+`core/` knows devices, access, switches and sending, and no event; `types/` has the types of notifications and the bell;
 `page/` is what people see. `spec/` is what Pager's page and an app around it say to each other.
 
 `pi-roam plugin install .` installs your copy, and after a change `pi-roam apply` loads it into the running Pi. Use your

@@ -4,16 +4,9 @@ import { pagerPlugin } from "./plugin.ts";
 
 export const messages = pagerPlugin.messages({
 	en: {
-		// A place's switches.
-		placeTitle: "Notifications",
-		placeNote: "These apply to everyone here.",
-		placeHidden: "Disabled here: no notifications here and below.",
-		tickRead: "See which notifications are on",
-		tickEdit: "Switch notifications on and off",
-
 		// The agents' tool.
 		toolsTitle: "Pager",
-		toolsNote: "Agents can notify everyone who can see their session.",
+		toolsNote: "Agents can notify the people who write to them.",
 		toolsHidden: "Disabled here: agents here and below can't send notifications.",
 		toolNotify: "Send notifications",
 
@@ -25,7 +18,7 @@ export const messages = pagerPlugin.messages({
 		testFailed: "Couldn't send the test. Try again later.",
 		showText: "Show previews",
 		showTextWhere: "On all your devices",
-		types: "Notification types",
+		types: "Notify me about",
 		otherDevices: "Other devices",
 		aBrowser: "A browser",
 		lastUsed: (at: number) => `Last used ${formatTime(at, { dateStyle: "medium" })}`,
@@ -33,6 +26,10 @@ export const messages = pagerPlugin.messages({
 		removeName: (name: string) => `Remove ${name}`,
 		removeAsk: (name: string) => `Remove ${name}?`,
 		removeWhat: "It stays signed in but gets no more notifications.",
+
+		// In a session's composer.
+		bell: "Notify me when it's done",
+		bellOn: "You'll be notified when it's done",
 
 		// Why this device can't have them.
 		inApp: "Open Pi in a browser to turn on notifications.",

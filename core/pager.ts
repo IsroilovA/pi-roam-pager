@@ -1,4 +1,4 @@
-// Notifies people: whom, whether the place wants it, once each, and again while a push service fails.
+// Notifies people: those who want it and may know, once each, and again while a push service fails.
 import {
 	and,
 	bool,
@@ -13,12 +13,10 @@ import {
 	obj,
 	opt,
 	PersonId,
-	PI_WORKSPACE,
 	type PiRoamPrincipal,
 	type PluginName,
 	query,
 	reportError,
-	SessionId,
 	SignInId,
 	sleep,
 	str,
@@ -26,13 +24,15 @@ import {
 	Workspace,
 } from "@earendil-works/pi-roam/v1";
 import { ServerRuntime } from "@earendil-works/pi-roam/v1/server";
-import { type Notification, NotificationTypes, Pager } from "../contract.server.ts";
+import { About, type Notification, type NotificationType, NotificationTypes, Pager } from "../contract.server.ts";
 import { pagerPlugin } from "../plugin.ts";
-import { maySee } from "./access.ts";
+import { mayKnow } from "./access.ts";
+import { Cleared } from "./cleared.ts";
 import { Devices } from "./devices.ts";
 import { newsFrom } from "./news.ts";
-import { isOnAt } from "./place-settings-server.ts";
+import { preferenceOf } from "./preference-of.ts";
 import { Sender, Told } from "./sender.ts";
+import { isOn, TypeSwitches } from "./type-switches.ts";
 import { Watching } from "./watching.ts";
 
 /** The newest told of each tag to each person, while it is news. `over`: they know, or it is settled. */
@@ -49,8 +49,7 @@ const NotifiedTable = pagerPlugin.table("notified", {
  */
 const PushJob = pagerPlugin.job("push", {
 	version: 1,
-	/** `sees`: only while the person may see this session. */
-	args: obj({ person: PersonId, signIn: SignInId, at: EpochMs, sees: opt(SessionId), told: Told }),
+	args: obj({ person: PersonId, signIn: SignInId, at: EpochMs, about: opt(About), told: Told }),
 	result: obj({}),
 	persist: { resume: "rerun" },
 });
@@ -66,7 +65,13 @@ export function servePager(host: FacetHost<PiRoamPrincipal>): void {
 		const devices = self.get(Devices, {});
 		const sender = self.get(Sender, {});
 		const watching = self.get(Watching, {});
-		const cleared = self.events<{ person: PersonId; tag: string }>();
+		const cleared = self.get(Cleared, {});
+
+		const typeOf = (name: string): NotificationType => {
+			const known = types.value.get(name);
+			if (known === undefined) throw invalid("args", `pager: there is no type of notification ${name}`);
+			return known.value;
+		};
 
 		const isNews = (person: PersonId, tag: string, at: EpochMs, ctx: Ctx) =>
 			self.tx(async (tx) => {
@@ -75,11 +80,11 @@ export function servePager(host: FacetHost<PiRoamPrincipal>): void {
 			}, ctx);
 
 		const push = self.job(PushJob, {
-			run: async ({ person, signIn, at, sees, told }, ctx) => {
+			run: async ({ person, signIn, at, about, told }, ctx) => {
 				const { tag, place } = told;
 				for (let tries = 0; await isNews(person, tag, at, ctx); tries++) {
 					if (place !== undefined && watching.byPerson.value[person]?.includes(place)) break;
-					if (sees !== undefined && !(await maySee(person, sees, ctx))) break;
+					if (about !== undefined && !(await mayKnow(person, about, ctx))) break;
 					const handed = await sender.send({ signIn, told }, ctx);
 					if (handed.kind === "refused")
 						reportError("pager: a push service refused a notification", new Error(handed.why), ctx);
@@ -105,29 +110,27 @@ export function servePager(host: FacetHost<PiRoamPrincipal>): void {
 			}, ctx),
 		);
 
-		/** The people in the audience who have a device. */
-		const reached = async (audience: Notification["audience"], ctx: Ctx): Promise<PersonId[]> => {
-			// Cast: the map's keys are the people's ids.
-			const people = Object.keys(devices.byPerson.value) as PersonId[];
-			if (audience.kind === "people") return people.filter((person) => audience.people.includes(person));
-			const seeing = await Promise.all(people.map((person) => maySee(person, audience.session, ctx)));
-			return people.filter((_, index) => seeing[index]);
+		/** Those of `people` who have a device, want such a notification and may know what it is about. */
+		const reached = async ({ people, about, always }: Notification, type: NotificationType, ctx: Ctx) => {
+			const isReached = async (person: PersonId) =>
+				devices.byPerson.value[person] !== undefined &&
+				(always === true || isOn(type, await preferenceOf(runtime.value, person, TypeSwitches, ctx))) &&
+				(about === undefined || (await mayKnow(person, about, ctx)));
+			const all = [...new Set(people)];
+			const answers = await Promise.all(all.map(isReached));
+			return all.filter((_, index) => answers[index]);
 		};
 
 		return {
-			cleared,
-			notify: async ({ type: name, audience, title, message, open, tag: own = uuidv7(), at = epochNow() }, ctx) => {
-				const known = types.value.get(name);
-				if (known === undefined) throw invalid("args", `pager: there is no type of notification ${name}`);
+			notify: async (notification, ctx) => {
+				const { type: name, about, title, message, open, tag: own = uuidv7(), at = epochNow() } = notification;
+				const type = typeOf(name);
 				if (at <= newsFrom()) return null;
-				const { value: type } = known;
 				const plugin = pluginOf(name);
-				const sees = audience.kind === "session" ? { sees: audience.session } : {};
-				const place = audience.kind === "session" ? audience.session : audience.place;
+				const place = about?.kind === "session" ? about.session : about?.place;
 				try {
-					const people = await reached(audience, ctx);
+					const people = await reached(notification, type, ctx);
 					if (people.length === 0) return null;
-					if (!(await isOnAt(type, place ?? PI_WORKSPACE, ctx))) return null;
 					const source =
 						place === undefined
 							? (runtime.value.plugins.rows().byName(plugin)?.manifest?.title ?? plugin)
@@ -147,7 +150,7 @@ export function servePager(host: FacetHost<PiRoamPrincipal>): void {
 							if (((await tx.get(notified, { person, tag }))?.at ?? 0) >= at) continue;
 							tx.put(notified, { person, tag, place: place ?? "", at, over: false });
 							for (const { signIn } of devices.byPerson.value[person] ?? [])
-								tx.start(push, { person, signIn, at, ...sees, told });
+								tx.start(push, { person, signIn, at, told, ...(about === undefined ? {} : { about }) });
 						}
 					}, ctx);
 					await self.tx(async (tx) => {
@@ -160,7 +163,7 @@ export function servePager(host: FacetHost<PiRoamPrincipal>): void {
 				return null;
 			},
 			clear: async ({ type, tag: own, people }, ctx) => {
-				const tag = `${pluginOf(type)}:${own}`;
+				const tag = `${pluginOf(typeOf(type).name)}:${own}`;
 				const over: PersonId[] = [];
 				for await (const { person } of notified.rows(
 					query(NotifiedTable).where((row) => eq(row.tag, tag)),
@@ -170,7 +173,7 @@ export function servePager(host: FacetHost<PiRoamPrincipal>): void {
 				await self.tx(async (tx) => {
 					for (const person of over) tx.update(notified, { person, tag }, { over: true });
 				}, ctx);
-				for (const person of over) cleared.emit({ person, tag });
+				for (const person of over) await cleared.tell({ person, tag }, ctx);
 				return null;
 			},
 		};

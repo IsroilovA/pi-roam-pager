@@ -12,10 +12,10 @@ import {
 	untilAborted,
 } from "@earendil-works/pi-roam/v1";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
-import { Pager } from "../contract.server.ts";
 import { messages } from "../messages.ts";
 import { MyDevices } from "../own.ts";
 import { pagerPlugin } from "../plugin.ts";
+import { Cleared } from "./cleared.ts";
 import { Devices } from "./devices.ts";
 import { VapidKeys } from "./push/vapid-keys.ts";
 import { Sender, type Told } from "./sender.ts";
@@ -35,7 +35,7 @@ export function serveMyDevices(host: FacetHost<PiRoamPrincipal>): void {
 			const keys = self.get(VapidKeys, {});
 			const sender = self.get(Sender, {});
 			const watching = self.get(Watching, {});
-			const pager = self.get(Pager, {});
+			const taken = self.get(Cleared, {});
 			const signIns = self.liveQuery(
 				self.get(SignIns, {}).rows.ofPersonByLastUse,
 				{ person },
@@ -43,7 +43,7 @@ export function serveMyDevices(host: FacetHost<PiRoamPrincipal>): void {
 			);
 			const cleared = self.events<{ tag: string }>();
 			self.onLive(async (ctx) => {
-				const listening = await pager.cleared.on(({ value }) => {
+				const listening = await taken.cleared.on(({ value }) => {
 					if (value.person === person) cleared.emit({ tag: value.tag });
 				}, ctx);
 				try {

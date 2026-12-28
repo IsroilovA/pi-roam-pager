@@ -39,7 +39,7 @@ it("lists another plugin's type and shows its notification under that plugin's t
 		assert.deepEqual([shown?.title, shown?.body], ["Polls: Lunch", "Pizza won."]);
 		assert.equal(new URL(shown!.navigate).pathname, "/at/w/poll");
 
-		const said = { audience: { kind: "people", people } as const, title: "Lunch" };
+		const said = { people, title: "Lunch" };
 		await refused(notify(world, { ...said, type: "example.nobody.closed" }), "invalid");
 		for (const open of ["https://example.com", "//example.com", "/\\example.com", "at/w/1"])
 			await refused(notify(world, { ...said, type: "example.polls.closed", open }), "invalid");
