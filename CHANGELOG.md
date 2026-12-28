@@ -1,3 +1,13 @@
+## [Unreleased]
+
+### Added
+
+- Notifications in apps that show Pi in a frame and notify in its place, such as Gangway's: `spec/`.
+
+### Changed
+
+- Everyone has to turn notifications on once more.
+
 ## [0.1.0]
 
 ### Added

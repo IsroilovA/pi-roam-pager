@@ -4,10 +4,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+	type Host as ChordHost,
 	type Ctx,
 	BACKGROUND_CONTEXT as context,
 	createHost,
-	type Host,
 	type PersonId,
 	type PiRoamPrincipal,
 	type SessionId,
@@ -36,6 +36,7 @@ import type { Notification } from "../contract.server.ts";
 import { Pager } from "../contract.server.ts";
 import { Devices } from "../core/devices.ts";
 import { MyDevices } from "../own.ts";
+import type { Host } from "../spec/schemas.ts";
 import type { TestBrowser } from "./push-services.ts";
 
 const ROOT = fileURLToPath(new URL("../", import.meta.url));
@@ -118,15 +119,15 @@ export async function showSession(world: World, who: PagePerson, role: "viewer" 
 }
 
 /** A new device of `who`, turned on as its page does. */
-export async function turnOn(world: World, who: PagePerson, browser: TestBrowser): Promise<SignedIn> {
+export async function turnOn(world: World, who: PagePerson, browser: TestBrowser, host?: Host): Promise<SignedIn> {
 	const signedIn = await signIn(world, who);
-	await register(world, signedIn, browser);
+	await register(world, signedIn, browser, host);
 	return signedIn;
 }
 
-export async function register(world: World, who: SignedIn, { address }: TestBrowser): Promise<void> {
+export async function register(world: World, who: SignedIn, { address }: TestBrowser, host?: Host): Promise<void> {
 	await onPage(world, who, async (ctx) => {
-		await (await ctx.get(MyDevices, {})).register(address, ctx);
+		await (await ctx.get(MyDevices, {})).register({ address, ...(host === undefined ? {} : { host }) }, ctx);
 	});
 }
 
@@ -134,7 +135,7 @@ export async function register(world: World, who: SignedIn, { address }: TestBro
 export async function onPage<T>(
 	{ server }: World,
 	{ token }: SignedIn,
-	fn: (ctx: Ctx<PiRoamPrincipal>, page: Host<PiRoamPrincipal>) => Promise<T>,
+	fn: (ctx: Ctx<PiRoamPrincipal>, page: ChordHost<PiRoamPrincipal>) => Promise<T>,
 ) {
 	const socket = new WebSocket(`ws://127.0.0.1:${server.port}/chord`, {
 		headers: { authorization: `Bearer ${token}` },

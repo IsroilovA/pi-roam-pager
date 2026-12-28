@@ -16,6 +16,7 @@ import {
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { pagerPlugin } from "./plugin.ts";
+import { Host } from "./spec/schemas.ts";
 
 /** A type of notification's name. */
 export const TypeName = str({ pattern: VIEW_ID_PATTERN });
@@ -49,13 +50,16 @@ export const PushAddress = obj({
 });
 export type PushAddress = Static<typeof PushAddress>;
 
-/** One of the caller's devices: a browser they are signed in on. `label` is its sign-in's, "" for an unknown browser. */
-const MyDevice = obj({ signIn: SignInId, label: str(), lastUsedAt: EpochMs });
+/**
+ * One of the caller's devices: a browser they are signed in on. `label` is its sign-in's, "" for an unknown browser;
+ * `opens` its host's, "" where the browser itself notifies.
+ */
+const MyDevice = obj({ signIn: SignInId, label: str(), lastUsedAt: EpochMs, opens: str() });
 export type MyDevice = Static<typeof MyDevice>;
 
 /** The signed-in person's devices, one object for all of them: a call's sign-in says which one calls. */
 export const MyDevices = pagerPlugin.remote("my-devices", {
-	version: 1,
+	version: 2,
 	params: {},
 	hostAddress: () => Server(),
 	admission: obj({ person: PersonId }),
@@ -67,8 +71,8 @@ export const MyDevices = pagerPlugin.remote("my-devices", {
 		watched: arr(WorkspaceId),
 	},
 	methods: {
-		/** Turns the calling device on, or renews its address. */
-		register: method(PushAddress),
+		/** Turns the calling device on, or renews what is known of it. */
+		register: method(obj({ address: PushAddress, host: opt(Host) })),
 		remove: method(obj({ signIn: SignInId })),
 		test: method(obj({ signIn: SignInId })),
 	},

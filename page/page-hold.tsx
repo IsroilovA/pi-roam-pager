@@ -4,12 +4,11 @@
 // Adapted from Alerts by Jan Bureš, MIT: see THIRD_PARTY_NOTICES.md.
 import { BACKGROUND_CONTEXT, reportError } from "@earendil-works/pi-roam/v1";
 import { type Held, navigate, useEvents, useHeld } from "@earendil-works/pi-roam/v1/web";
-import { pageSignIn } from "@earendil-works/pi-roam/v1/web/sign-in";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { OPEN_MESSAGE } from "../core/service-worker-names.ts";
 import { MyDevices, VisiblePage } from "../own.ts";
 import type { ThisDevice } from "./device.ts";
-import { useThisDevice } from "./this-device.ts";
+import { useOwnRow, useThisDevice } from "./this-device.ts";
 
 const NOTHING = [] as const;
 const READ = ["key", "devices", "watched"] as const;
@@ -33,17 +32,17 @@ export function PageHold() {
 
 type Mine = Held<typeof MyDevices, typeof READ>;
 
-/** A browser may change or lose its address by itself, so a page of a device that is on tells it again at its start. */
+/** A browser may change or lose its address by itself, and a host its name, so a page of a device that is on tells both again. */
 function useRenewal(
 	device: ThisDevice | undefined,
 	data: Mine["data"] | undefined,
 	register: Mine["plain"]["register"] | undefined,
 ): void {
-	const [own] = useState(pageSignIn);
-	const key = data?.devices.some(({ signIn }) => signIn === own) ? data.key : "";
+	const key = useOwnRow(data?.devices) === undefined ? "" : (data?.key ?? "");
 	useEffect(() => {
 		if (key === "" || register === undefined || device?.standing !== "allowed") return;
-		quietly(device.turnOn(key).then((address) => register(address, BACKGROUND_CONTEXT)));
+		const { host } = device;
+		quietly(device.turnOn(key).then((address) => register({ address, host }, BACKGROUND_CONTEXT)));
 	}, [device, key, register]);
 }
 

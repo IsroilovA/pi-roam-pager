@@ -1,0 +1,7 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "example.framed",
+	"version": "0.1.0",
+	"title": "Framed",
+	"description": "A plugin for the tests that lets the page around a Pi show it in a frame."
+}

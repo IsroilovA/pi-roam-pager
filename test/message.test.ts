@@ -2,9 +2,11 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { payloadOf } from "../core/push/message.ts";
+import { opensAt } from "../spec/schemas.ts";
 import { plainText } from "../types/plain-text.ts";
 
-const URL = `https://pi.example.com${"/x".repeat(250)}`;
+/** As long as it gets: through an app, where it is written percent-encoded. */
+const URL = opensAt({ name: "", opens: "https://app.example.com/?show=" }, `https://pi.example.com${"/x".repeat(250)}`);
 const message = (title: string, body: string) =>
 	payloadOf({ title, body, url: URL, tag: "t".repeat(200), place: "p".repeat(36) });
 

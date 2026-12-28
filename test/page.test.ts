@@ -131,8 +131,8 @@ it("renews a changed address at the page's start, without asking", { skip: BROWS
 			await pause();
 			endpoint = await server.host.root(async (ctx) => {
 				const devices = await ctx.get(Devices, {});
-				const [signIn] = Object.values(devices.byPerson.value).flat();
-				return (await devices.get({ signIn: signIn! }, ctx))?.address.endpoint;
+				const [device] = Object.values(devices.byPerson.value).flat();
+				return (await devices.get({ signIn: device!.signIn }, ctx))?.address.endpoint;
 			}, context);
 		}
 		assert.equal(await browser.evaluate("window.asked ?? 0"), 0);

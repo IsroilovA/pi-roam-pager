@@ -53,23 +53,24 @@ export function serveMyDevices(host: FacetHost<PiRoamPrincipal>): void {
 				}
 			});
 			const own = (signIn: SignInId) => {
-				if (devices.byPerson.value[person]?.includes(signIn) !== true)
+				if (devices.byPerson.value[person]?.some((device) => device.signIn === signIn) !== true)
 					throw invalid("args", "pager: not a device of yours");
 				return { signIn };
 			};
 			return {
 				key: keys.publicKey,
 				devices: self.derive([devices.byPerson, signIns], ([byPerson, { rows }]) =>
-					rows
-						.filter(({ signIn }) => byPerson[person]?.includes(signIn))
-						.map(({ signIn, label, lastUsedAt }) => ({ signIn, label, lastUsedAt })),
+					rows.flatMap(({ signIn, label, lastUsedAt }) => {
+						const device = byPerson[person]?.find((device) => device.signIn === signIn);
+						return device === undefined ? [] : [{ signIn, label, lastUsedAt, opens: device.opens }];
+					}),
 				),
 				watched: self.derive([watching.byPerson], ([byPerson]) => byPerson[person] ?? NONE),
 				cleared,
-				register: (address, ctx) => {
+				register: ({ address, host }, ctx) => {
 					const { admittedOrigin: origin } = ctx;
 					if (origin === undefined) throw forbidden("pager: a device registers from a page");
-					return devices.put({ signIn: signInOf(ctx.principal), person, address, origin }, ctx);
+					return devices.put({ signIn: signInOf(ctx.principal), person, address, origin, host }, ctx);
 				},
 				remove: ({ signIn }, ctx) => devices.remove(own(signIn), ctx),
 				test: async ({ signIn }, ctx) => {

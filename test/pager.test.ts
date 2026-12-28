@@ -89,7 +89,7 @@ it("keeps one address per sign-in, and gives an address to the last sign-in that
 	assert.deepEqual(await told(said(), [old, newer, tablet]), ["newer", "tablet"]);
 	const again = await turnOn(world, world.owner, tablet);
 	assert.deepEqual(
-		(await devicesOf(world))[world.owner.person]?.toSorted(),
+		(await devicesOf(world))[world.owner.person]?.map(({ signIn }) => signIn).toSorted(),
 		[phone, again].map(({ principal }) => principal.signIn).toSorted(),
 	);
 });
@@ -152,9 +152,13 @@ it("lets a person see, remove and test only their own devices", async () => {
 		await until(devices.devices, (rows) => rows.length === 0, ctx);
 	});
 	await refused(
-		world.server.host.root(async (ctx) => (await ctx.get(MyDevices, {})).register(mine.address, ctx), context, {
-			principal: { kind: "worker", session: world.session },
-		}),
+		world.server.host.root(
+			async (ctx) => (await ctx.get(MyDevices, {})).register({ address: mine.address }, ctx),
+			context,
+			{
+				principal: { kind: "worker", session: world.session },
+			},
+		),
 		"forbidden",
 	);
 });
@@ -237,6 +241,27 @@ it("tells nobody about a session they look at, on any device, and takes the earl
 		until((await ctx.get(Watching, {})).byPerson, (by) => Object.keys(by).length === 0, ctx),
 	);
 	assert.deepEqual(await told(said(), [phone]), ["phone"]);
+});
+
+it("names the Pi and leads through the app where the page around it notifies, and only there", async () => {
+	const phone = testBrowser("phone");
+	const opens = "https://app.example.com/?show=";
+	const own = await turnOn(world, world.owner, phone, { name: "Mac", opens });
+	await told({ ...said(), title: "Which key?" }, [phone]);
+	await register(world, own, phone, { name: "Laptop", opens });
+	await told(said(), [phone]);
+	await register(world, own, phone);
+	await told(said(), [phone]);
+	const page = `http://127.0.0.1:${world.server.port}/at/w/${world.session}`;
+	assert.deepEqual(
+		phone.shown(services).map(({ title, navigate }) => [title, navigate]),
+		[
+			["Mac · Fix the tests: Which key?", opens + encodeURIComponent(page)],
+			["Laptop · Fix the tests", opens + encodeURIComponent(page)],
+			["Fix the tests", page],
+		],
+	);
+	await assert.rejects(register(world, own, phone, { name: "Mac", opens: "javascript:alert(1)" }), /opens/);
 });
 
 it("takes back what is over, from everyone who was told or from some", async () => {

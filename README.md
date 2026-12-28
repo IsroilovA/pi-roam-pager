@@ -1,6 +1,7 @@
 # Pager
 
-> **Early version.** It works in desktop Chrome. Phones, Safari, Firefox and Edge haven't been tried yet.
+> **Early version.** It works in desktop Chrome. Phones, iPhones above all, Safari, Firefox and Edge haven't been tried
+> yet.
 
 A plugin for [Pi Roam](https://pi.dev/roam) that notifies you on your phone and computer when an agent finishes, fails
 or needs you. It works in any browser with notifications, also while Pi is closed; there is no app to install.
@@ -25,6 +26,7 @@ device**.
 | iPhone, iPad | iOS or iPadOS 18.4. Add Pi to the Home Screen (Share, **Add to Home Screen**) and turn it on there |
 | Android | Chrome, Edge, Firefox or Samsung Internet |
 | Computer | Chrome, Edge, Firefox or Safari |
+| [Gangway](https://github.com/IsroilovA/gangway)'s app | The same as above, with Gangway in Pi's place. Turn it on in each Pi. Its notifications start with the Pi's name |
 
 Your Pi must be open at an `https` address: your own domain, a tunnel, Tailscale Serve. On the computer it runs on,
 `localhost` will do. It doesn't work
@@ -34,6 +36,8 @@ Your Pi must be open at an `https` address: your own domain, a tunnel, Tailscale
   gives your Pi directly signs nobody in, so you need another `https` way to reach it.
 
 The settings say what is in the way on the device you are on.
+
+A browser notifies you once: through the app or at the Pi's own address, wherever you turned it on last.
 
 ## What you are notified about
 
@@ -61,12 +65,16 @@ They apply to everyone there. Agents you made Admin of a place can switch them t
 ## Privacy
 
 Each notification is encrypted for your browser and goes through its maker's push service (Google, Apple, Mozilla or
-Microsoft), which sees when something was sent, not what. If the service is down, Pager tries again for up to an hour.
+Microsoft), which sees when something was sent, not what. An app around Pi gets no copy. If the service is down, Pager tries again for up to an hour.
 
 ## Other plugins
 
 Your plugin can add its own kind of notification, with a switch in every place:
 [docs/notification-types.md](docs/notification-types.md).
+
+## Apps that show Pis in a frame
+
+Such an app can notify in Pager's place, where browsers don't let a frame do it: [spec/](spec/README.md).
 
 ## Develop
 
@@ -79,7 +87,7 @@ npm run test:page   # in a real browser; CHROMIUM_BIN names one it doesn't find
 ```
 
 `core/` knows devices, access, switches and sending, and no event; each file in `types/` adds a type of notification;
-`page/` is what people see.
+`page/` is what people see. `spec/` is what Pager's page and an app around it say to each other.
 
 `pi-roam plugin install .` installs your copy, and after a change `pi-roam apply` loads it into the running Pi. Use your
 own Pi's `pi-roam`, not `npx pi-roam` here: a Pi refuses a plugin folder that contains that same Pi, as `node_modules`

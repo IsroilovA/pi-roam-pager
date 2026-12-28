@@ -2,15 +2,15 @@
 import { invalid } from "@earendil-works/pi-roam/v1";
 import { messages } from "../messages.ts";
 import type { PushAddress } from "../own.ts";
+import type { Host, Over } from "../spec/schemas.ts";
 
 /** Why it can't have notifications: a message's key. */
 export type Obstacle = "inApp" | "inFrame" | "insecure" | "notOnHomeScreen" | "oldSystem" | "unsupported" | "denied";
 
-/** The notifications that are over: one, or all about these places. */
-export type Over = { readonly tag: string } | { readonly places: readonly string[] };
-
 export type ThisDevice = {
 	readonly standing: "allowed" | "notAsked" | Obstacle;
+	/** The page around this one, if that notifies. */
+	readonly host?: Host;
 	/**
 	 * Its address for pushes signed with the Pi's `key`: the one it has, or a new one. Asks the person if nobody did, so
 	 * it has to come first in a press.

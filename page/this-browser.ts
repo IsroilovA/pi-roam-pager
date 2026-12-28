@@ -3,7 +3,8 @@
 // Adapted from Alerts by Jan Bureš, MIT: see THIRD_PARTY_NOTICES.md.
 import { WORKER_PATH, WORKER_SCOPE } from "../core/service-worker-names.ts";
 import type { PushAddress } from "../own.ts";
-import { type Follow, type Obstacle, type Over, refused } from "./device.ts";
+import type { Over } from "../spec/schemas.ts";
+import { type Follow, type Obstacle, refused } from "./device.ts";
 
 /** Permission may change in the browser's or the device's own settings, so each return to the page looks again. */
 export const followBrowser: Follow = (found) => {

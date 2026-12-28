@@ -146,7 +146,7 @@ export function servePager(host: FacetHost<PiRoamPrincipal>): void {
 						for (const person of people) {
 							if (((await tx.get(notified, { person, tag }))?.at ?? 0) >= at) continue;
 							tx.put(notified, { person, tag, place: place ?? "", at, over: false });
-							for (const signIn of devices.byPerson.value[person] ?? [])
+							for (const { signIn } of devices.byPerson.value[person] ?? [])
 								tx.start(push, { person, signIn, at, ...sees, told });
 						}
 					}, ctx);

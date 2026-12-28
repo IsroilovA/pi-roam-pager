@@ -8,6 +8,7 @@ Build it the way Pi's own plugins are built: when unsure, see how a built-in one
 - **KISS.** Don't overengineer, least of all for cases that almost never happen.
 - **No text that adds nothing.** A title gets a description only where someone would otherwise choose wrongly.
 - **Look at a changed screen** at desktop and phone width before you call it done.
+- **`spec/` is a contract with others:** other apps go by it. Change it there first, and its cases with it. It names no app.
 - **Give commands a timeout** that fits them, so nothing hangs forever.
 
 ## Considered
@@ -22,4 +23,5 @@ Left out for a reason; don't add them unasked.
 
 ## Not tested yet
 
-Real phones, Safari, Firefox and Edge. Don't write that one works because the tests pass.
+Real phones, Safari, Firefox and Edge. Above all an iPhone with Pi in an app's frame: whether the press in the frame lets
+the page around it ask. Don't write that one works because the tests pass.

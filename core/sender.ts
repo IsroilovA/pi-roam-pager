@@ -14,6 +14,7 @@ import { MyPreferences, readPreferenceValue } from "@earendil-works/pi-roam/v1/p
 import { ServerRuntime } from "@earendil-works/pi-roam/v1/server";
 import { PiPath } from "../own.ts";
 import { pagerPlugin } from "../plugin.ts";
+import { opensAt } from "../spec/schemas.ts";
 import { isSignedIn } from "./access.ts";
 import { type Device, Devices } from "./devices.ts";
 import { payloadOf } from "./push/message.ts";
@@ -71,12 +72,13 @@ export function serveSender(host: FacetHost<PiRoamPrincipal>): void {
 					return { kind: "gone" };
 				}
 				const { source, about, title, message, open, tag, place } = told;
-				const { address, origin } = device;
+				const { address, origin, host } = device;
+				const from = host === undefined ? source : `${host.name} · ${source}`;
 				const text = await showsText(device, ctx);
 				const payload = payloadOf({
-					title: text && title !== undefined ? `${source}: ${title}` : source,
+					title: text && title !== undefined ? `${from}: ${title}` : from,
 					body: (text ? message : undefined) ?? about,
-					url: origin + open,
+					url: host === undefined ? origin + open : opensAt(host, origin + open),
 					tag,
 					place,
 				});

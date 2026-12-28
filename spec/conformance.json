@@ -1,0 +1,111 @@
+{
+	"from": "https://github.com/IsroilovA/pi-roam-pager/blob/main/spec/conformance.json",
+	"channel": "pi-notifications",
+	"toHost": {
+		"takes": [
+			{ "version": 1, "kind": "hello" },
+			{
+				"version": 1,
+				"kind": "turnOn",
+				"ask": 1,
+				"key": "BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+			},
+			{ "version": 1, "kind": "turnOff", "ask": 2 },
+			{ "version": 1, "kind": "takeAway", "over": { "tag": "build" } },
+			{ "version": 1, "kind": "takeAway", "over": { "places": ["1", "2"] } }
+		],
+		"ignores": [
+			{ "version": 2, "kind": "hello" },
+			{ "kind": "hello" },
+			{ "version": 1, "kind": "greet" },
+			{ "version": 1, "kind": "turnOn", "ask": 1 },
+			{ "version": 1, "kind": "turnOn", "ask": 1, "key": "short" },
+			{
+				"version": 1,
+				"kind": "turnOn",
+				"ask": 0,
+				"key": "BAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+			},
+			{ "version": 1, "kind": "turnOff" },
+			{ "version": 1, "kind": "takeAway" },
+			{ "version": 1, "kind": "takeAway", "over": {} },
+			{ "version": 1, "kind": "takeAway", "over": { "places": "1" } },
+			"hello",
+			null
+		]
+	},
+	"toPage": {
+		"origin": "https://app.example.com",
+		"takes": [
+			{
+				"version": 1,
+				"kind": "hello",
+				"name": "Mac",
+				"opens": "https://app.example.com/?show=",
+				"standing": "notAsked"
+			},
+			{
+				"version": 1,
+				"kind": "turnedOn",
+				"ask": 1,
+				"address": { "endpoint": "https://push.example.com/1", "p256dh": "BA", "auth": "AA" }
+			},
+			{ "version": 1, "kind": "refused", "ask": 1, "why": "dismissed" },
+			{ "version": 1, "kind": "turnedOff", "ask": 2 }
+		],
+		"ignores": [
+			{
+				"version": 2,
+				"kind": "hello",
+				"name": "Mac",
+				"opens": "https://app.example.com/?show=",
+				"standing": "allowed"
+			},
+			{ "version": 1, "kind": "hello", "name": "Mac", "opens": "https://app.example.com/?show=" },
+			{
+				"version": 1,
+				"kind": "hello",
+				"name": "Mac",
+				"opens": "https://app.example.com/?show=",
+				"standing": "maybe"
+			},
+			{
+				"version": 1,
+				"kind": "hello",
+				"name": "",
+				"opens": "https://app.example.com/?show=",
+				"standing": "allowed"
+			},
+			{
+				"version": 1,
+				"kind": "hello",
+				"name": "Mac",
+				"opens": "https://other.example.com/?show=",
+				"standing": "allowed"
+			},
+			{ "version": 1, "kind": "hello", "name": "Mac", "opens": "javascript:alert(1)//", "standing": "allowed" },
+			{ "version": 1, "kind": "hello", "name": "Mac", "opens": "https://:", "standing": "allowed" },
+			{ "version": 1, "kind": "turnedOn", "ask": 1 },
+			{ "version": 1, "kind": "refused", "ask": 1, "why": "busy" },
+			{ "version": 1, "kind": "turnedOff" },
+			null
+		]
+	},
+	"taps": [
+		{
+			"opens": "https://app.example.com/?show=",
+			"page": "https://pi.example.com/at/w/1?a=b&c=%2F#d",
+			"address": "https://app.example.com/?show=https%3A%2F%2Fpi.example.com%2Fat%2Fw%2F1%3Fa%3Db%26c%3D%252F%23d"
+		}
+	],
+	"push": {
+		"web_push": 8030,
+		"notification": {
+			"title": "Mac · Fix the login",
+			"body": "Tests pass.",
+			"navigate": "https://app.example.com/?show=https%3A%2F%2Fpi.example.com%2Fat%2Fw%2F1",
+			"tag": "build",
+			"data": { "tag": "build", "place": "1" }
+		}
+	}
+}

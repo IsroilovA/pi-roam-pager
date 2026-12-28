@@ -21,14 +21,12 @@ import {
 	ValueRow,
 } from "@earendil-works/pi-roam/v1/web";
 import { usePreference } from "@earendil-works/pi-roam/v1/web/preferences";
-import { pageSignIn } from "@earendil-works/pi-roam/v1/web/sign-in";
-import { useState } from "react";
 import { SettingsKind } from "../core/place-settings.ts";
 import { ShowText } from "../core/show-text.ts";
 import { messages } from "../messages.ts";
 import { type MyDevice, MyDevices } from "../own.ts";
 import type { ThisDevice } from "./device.ts";
-import { useThisDevice } from "./this-device.ts";
+import { useOwnRow, useThisDevice } from "./this-device.ts";
 
 /** The room Pi's own sections leave under their title. */
 const SECTION = { paddingBlockStart: "var(--semantic-dimension-space-padding-medium)" };
@@ -39,9 +37,9 @@ type Mine = Held<typeof MyDevices, typeof READ>;
 export function MyNotifications() {
 	const hold = useHeld(MyDevices, {}, READ);
 	const types = useTypesHref();
-	const [here] = useState(pageSignIn);
 	const { t } = useMessages(messages);
 	const device = useThisDevice();
+	const own = useOwnRow(hold.kind === "ready" ? hold.held.data.devices : undefined);
 	if (hold.kind === "failed") return <ErrorLine text={hold.error} />;
 	if (hold.kind === "unavailable") return <NotAvailable />;
 	if (hold.kind === "loading" || types.kind === "loading" || device === undefined) return null;
@@ -58,12 +56,10 @@ export function MyNotifications() {
 			)}
 			{/* Lists beside each other read as one. */}
 			<div>
-				{why === undefined ? (
-					<DeviceRows device={device} mine={hold.held} own={devices.find(({ signIn }) => signIn === here)} />
-				) : null}
+				{why === undefined ? <DeviceRows device={device} mine={hold.held} own={own} /> : null}
 				<WhatShows types={types.href} />
 			</div>
-			<OtherDevices mine={hold.held} others={devices.filter(({ signIn }) => signIn !== here)} />
+			<OtherDevices mine={hold.held} others={devices.filter((row) => row !== own)} />
 		</Stack>
 	);
 }
@@ -91,7 +87,7 @@ function DeviceRows({ device, mine, own }: DeviceProps) {
 	const row = device.standing === "allowed" ? own : undefined;
 	const change = (on: boolean) =>
 		void action.run(async (ctx) => {
-			if (on) await register(await device.turnOn(key), ctx);
+			if (on) await register({ address: await device.turnOn(key), host: device.host }, ctx);
 			else {
 				if (row !== undefined) await remove({ signIn: row.signIn }, ctx);
 				await device.turnOff();
