@@ -1,6 +1,6 @@
 {
 	"name": "pi-roam-pager",
-	"version": "0.2.0",
+	"version": "0.3.0",
 	"description": "Notifies you on your phone and computer when an agent finishes, fails or needs you.",
 	"keywords": [
 		"pi-roam-plugin"
