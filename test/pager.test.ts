@@ -91,13 +91,14 @@ it("takes every browser's push service, and no other address", async () => {
 	const { address } = testBrowser("one");
 	const good = [
 		"https://fcm.googleapis.com/fcm/send/",
+		"https://jmt17.google.com/fcm/send/",
 		APPLE,
 		"https://updates.push.services.mozilla.com/wpush/v2/",
 		"https://wns2.notify.windows.com/w/?token=",
 	];
 	const browsers = good.map((service, index) => testBrowser(String(index), service));
 	for (const browser of browsers) await turnOn(world, world.owner, browser);
-	assert.deepEqual(await told(said(), browsers), ["0", "1", "2", "3"]);
+	assert.deepEqual(await told(said(), browsers), ["0", "1", "2", "3", "4"]);
 	for (const { headers, endpoint } of services.pushes) {
 		const [, claims = ""] = (headers.get("authorization") ?? "").split(".");
 		assert.equal(JSON.parse(Buffer.from(claims, "base64url").toString()).aud, new URL(endpoint).origin);
@@ -108,6 +109,7 @@ it("takes every browser's push service, and no other address", async () => {
 		"https://fcm.googleapis.com:8443/secret",
 		"https://fcm.googleapis.com.example.com/secret",
 		"https://fcm.googleapis.com@127.0.0.1/secret",
+		"https://evil.google.com/secret",
 		"https://127.0.0.1/secret",
 		"https://127.0.0.1/secret.push.apple.com/",
 		"https://evilpush.apple.com/secret",

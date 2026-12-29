@@ -35,14 +35,15 @@ export const SAID = {
 };
 
 /**
- * Where a browser is reached, from its push service. Only the browsers' own push services are allowed (Google, Mozilla,
- * Microsoft, Apple): any other address would let a guest make the Pi send requests inside its owner's network.
+ * Where a browser is reached, from its push service. Only the browsers' own push services are allowed (Google, whose
+ * Chrome has two, Mozilla, Microsoft, Apple): any other address would let a guest make the Pi send requests inside its
+ * owner's network.
  */
 export const PushAddress = obj({
 	endpoint: str({
 		max: 2048,
 		pattern:
-			"^https://(fcm\\.googleapis\\.com|([a-z0-9-]+\\.)+(push\\.services\\.mozilla\\.com|notify\\.windows\\.com|push\\.apple\\.com))/[!-~]+$",
+			"^https://(fcm\\.googleapis\\.com|jmt17\\.google\\.com|([a-z0-9-]+\\.)+(push\\.services\\.mozilla\\.com|notify\\.windows\\.com|push\\.apple\\.com))/[!-~]+$",
 	}),
 	/** The browser's public key: 65 bytes, base64url. */
 	p256dh: str({ pattern: "^[A-Za-z0-9_-]{87}=?$" }),
