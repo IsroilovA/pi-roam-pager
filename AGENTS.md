@@ -25,5 +25,5 @@ Left out for a reason; don't add them unasked.
 
 ## Not tested yet
 
-Real phones, Safari, Firefox and Edge. Above all an iPhone with Pi in an app's frame: whether the press in the frame lets
-the page around it ask. Don't write that one works because the tests pass.
+Safari, Firefox and Edge on a computer, and an iPhone with Pi in an app's frame: whether the press in the frame lets the
+page around it ask. Don't write that one works because the tests pass.
