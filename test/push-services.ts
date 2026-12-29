@@ -24,7 +24,7 @@ export type PushServices = {
 };
 
 const HOSTS =
-	/^https:\/\/(fcm\.googleapis\.com|web\.push\.apple\.com|updates\.push\.services\.mozilla\.com|wns2\.notify\.windows\.com)\//;
+	/^https:\/\/(fcm\.googleapis\.com|jmt17\.google\.com|web\.push\.apple\.com|updates\.push\.services\.mozilla\.com|wns2\.notify\.windows\.com)\//;
 
 export function pushServices(): PushServices {
 	const pushes: SentPush[] = [];
