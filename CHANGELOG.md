@@ -1,3 +1,9 @@
+## [Unreleased]
+
+### Fixed
+
+- A page error on a device that never had notifications on, such as an iPhone with Pi open in Safari.
+
 ## [0.3.0]
 
 Made anew without a migration: uninstall Pager, install it again and turn notifications on once more on each device.

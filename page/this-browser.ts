@@ -74,16 +74,21 @@ async function subscribe(key: string): Promise<PushAddress> {
 }
 
 async function unsubscribe(): Promise<void> {
-	const registration = await navigator.serviceWorker.getRegistration(WORKER_SCOPE);
+	const registration = await ownRegistration();
 	await (await registration?.pushManager.getSubscription())?.unsubscribe();
+}
+
+/** Our service worker's, once this device had notifications on. Until then a browser answers with Pi's, whose scope holds ours. */
+async function ownRegistration(): Promise<ServiceWorkerRegistration | undefined> {
+	if (!("serviceWorker" in navigator)) return undefined;
+	const registration = await navigator.serviceWorker.getRegistration(WORKER_SCOPE);
+	return registration?.scope.endsWith(WORKER_SCOPE) ? registration : undefined;
 }
 
 type ShownData = { readonly tag?: string; readonly place?: string };
 
-/** Only where the browser lists what it shows. */
 async function takeAway(over: Over): Promise<void> {
-	if (!("serviceWorker" in navigator)) return;
-	const registration = await navigator.serviceWorker.getRegistration(WORKER_SCOPE);
+	const registration = await ownRegistration();
 	for (const shown of (await registration?.getNotifications()) ?? []) {
 		const { tag, place = "" } = (shown.data ?? {}) as ShownData;
 		if ("tag" in over ? tag === over.tag : over.places.includes(place)) shown.close();
